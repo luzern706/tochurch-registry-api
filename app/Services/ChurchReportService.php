@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Helpers\ApiResponse;
 use App\Helpers\LogHelper;
+use App\Helpers\ReportResultNotifier;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -275,7 +276,7 @@ class ChurchReportService
             return ApiResponse::fail('INTERNAL_ERROR', '신고 처리 중 오류가 발생했습니다.', 500);
         }
 
-        $this->notifyReporters($handledSeqs);
+        $this->notifyReporters($handledSeqs, $action === 'dismiss' ? ReportResultNotifier::REJECT : ReportResultNotifier::ACTION);
         if ($action !== 'dismiss' && $post->account_no) {
             $message = $action === 'hide'
                 ? '작성하신 글이 신고되어 교회 관리자가 숨김 처리했습니다. 사유: ' . $reason
@@ -286,19 +287,13 @@ class ChurchReportService
         return ApiResponse::success(['processed' => count($handledSeqs), 'seqs' => $handledSeqs]);
     }
 
-    private function notifyReporters(array $seqs): void
+    /**
+     * 신고자에게 처리 결과 알림(두레이 05-05 A-3) — 신고 건마다 1회, 문구는 조치·반려 두 가지(운영자 처리와 같은 ReportResultNotifier).
+     * 알림 실패가 처리를 막지 않는다(내부에서 예외를 삼킨다).
+     */
+    private function notifyReporters(array $seqs, string $outcome): void
     {
-        try {
-            foreach (DB::table('gh_report')->whereIn('seq', $seqs)->whereNotNull('account_no')->pluck('account_no')->unique() as $accountNo) {
-                $last = DB::table('gh_notifications')->where('account_no', $accountNo)->where('type', 'report_resolved')->orderByDesc('registered')->first();
-                if ($last && !$last->is_read) {
-                    continue; // 읽지 않은 같은 종류 알림이 있으면 중복 발송 안 함(운영자 처리와 동일 규칙)
-                }
-                $this->notifyAccount((int) $accountNo, 'report_resolved', '신고해 주신 내용을 확인해 처리했습니다.');
-            }
-        } catch (Throwable $e) {
-            LogHelper::logWrite('[ChurchReportService] notifyReporters 실패: ' . $e->getMessage(), 'church_report');
-        }
+        ReportResultNotifier::notify($seqs, $outcome);
     }
 
     private function notifyAccount(int $accountNo, string $type, string $message, ?int $boardNo = null, ?int $contentNo = null, ?string $title = null): void
