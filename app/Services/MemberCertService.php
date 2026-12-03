@@ -8,6 +8,7 @@ use App\Helpers\ApiResponse;
 use App\Helpers\AuditLogHelper;
 use App\Helpers\JwtHelper;
 use App\Helpers\LogHelper;
+use App\Helpers\PrivacyMask;
 use App\Repositories\MemberCertRepository;
 use Illuminate\Http\JsonResponse;
 
@@ -34,10 +35,41 @@ class MemberCertService
             $data = $this->repository->getList($churchId, $filters);
             $data['counts'] = $this->repository->getCounts($churchId);
 
+            foreach ($data['list'] as $row) {
+                $row->phone = PrivacyMask::phone($row->phone ?? null);
+                $row->email = PrivacyMask::email($row->email ?? null);
+            }
+
+            AuditLogHelper::logView($authMemberId, $churchId, AuditMenuCode::MEMBER_CERT, '성도 인증 목록 조회');
+
             return ApiResponse::success($data);
         } catch (\Exception $e) {
             LogHelper::logWrite("[MemberCertService] getList error: " . $e->getMessage(), "member");
             return ApiResponse::fail('INTERNAL_ERROR', '성도 인증 목록 조회 중 오류가 발생했습니다.', 500);
+        }
+    }
+
+    /** 본인 확인용 휴대폰·이메일 원문 — 누가 누구를 열었는지 남긴다 */
+    public function getContact(int $authMemberId, array $input): JsonResponse
+    {
+        try {
+            $churchId = JwtHelper::getChurchIdFromRequest();
+            if ($churchId === null) {
+                return ApiResponse::fail('TOKEN_INVALID', '인증이 필요합니다.', 401);
+            }
+
+            $accountNo = (int) $input['account_no'];
+            $account   = $this->repository->getOwnAccounts($churchId, [$accountNo])[0] ?? null;
+            if ($account === null) {
+                return ApiResponse::fail('NOT_FOUND', '성도를 찾을 수 없습니다.', 404);
+            }
+
+            AuditLogHelper::logView($authMemberId, $churchId, AuditMenuCode::MEMBER_CERT, "휴대폰·이메일 전체 보기: {$account->name}", $accountNo, $account->name);
+
+            return ApiResponse::success(['account_no' => $accountNo, 'phone' => $account->phone, 'email' => $account->email]);
+        } catch (\Exception $e) {
+            LogHelper::logWrite("[MemberCertService] getContact error: " . $e->getMessage(), "member");
+            return ApiResponse::fail('INTERNAL_ERROR', '연락처 조회 중 오류가 발생했습니다.', 500);
         }
     }
 

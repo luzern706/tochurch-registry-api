@@ -48,6 +48,16 @@ class MemberCertController extends Controller
         return $this->service->reject($authMemberId, $request->validated());
     }
 
+    public function getContact(MemberCertRequest $request): JsonResponse
+    {
+        $authMemberId = JwtHelper::getAdminNoFromRequest($request);
+        if ($authMemberId === null) {
+            return ApiResponse::fail('TOKEN_INVALID', '인증이 필요합니다.', 401);
+        }
+
+        return $this->service->getContact($authMemberId, $request->validated());
+    }
+
     public function reset(MemberCertRequest $request): JsonResponse
     {
         $authMemberId = JwtHelper::getAdminNoFromRequest($request);

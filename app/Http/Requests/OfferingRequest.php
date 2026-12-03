@@ -86,7 +86,7 @@ class OfferingRequest extends FormRequest
             'member_id'  => ['nullable', 'integer', 'min:1'],
             'offer_date' => ['required', 'date'],
             'category'   => ['required', 'string', 'max:50'],
-            'amount'     => ['required', 'integer', 'min:0'],
+            'amount'     => ['required', 'integer', 'min:1'],
             'method'     => ['nullable', 'in:' . implode(',', self::METHODS)],
             'ledger'     => ['nullable', 'string', 'max:100'],
         ];
@@ -99,7 +99,7 @@ class OfferingRequest extends FormRequest
             'member_id'   => ['sometimes', 'nullable', 'integer', 'min:1'],
             'offer_date'  => ['sometimes', 'date'],
             'category'    => ['sometimes', 'string', 'max:50'],
-            'amount'      => ['sometimes', 'integer', 'min:0'],
+            'amount'      => ['sometimes', 'integer', 'min:1'],
             'method'      => ['sometimes', 'in:' . implode(',', self::METHODS)],
             'ledger'      => ['sometimes', 'nullable', 'string', 'max:100'],
         ];

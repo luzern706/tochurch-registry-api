@@ -11,6 +11,20 @@ class AuditLogRepository
         return (int) DB::table('reg_audit_logs')->insertGetId($data);
     }
 
+    /** 같은 사람이 같은 대상에 같은 액션을 최근 N분 안에 남겼는지 */
+    public function existsRecent(int $churchId, int $memberId, string $menuCode, string $actionType, string $summary, ?string $targetId, int $minutes): bool
+    {
+        return DB::table('reg_audit_logs')
+            ->where('church_id', $churchId)
+            ->where('member_id', $memberId)
+            ->where('menu_code', $menuCode)
+            ->where('action_type', $actionType)
+            ->where('summary', $summary)
+            ->where('target_id', $targetId)
+            ->whereRaw('created_at >= NOW() - INTERVAL ? MINUTE', [$minutes])
+            ->exists();
+    }
+
     public function getRecentLogs(int $churchId, int $limit): array
     {
         return DB::table('reg_audit_logs as l')
@@ -71,7 +85,7 @@ class AuditLogRepository
         $list  = (clone $query)
             ->select(
                 'l.audit_no', 'l.menu_code', 'l.action_type', 'l.target_label',
-                'l.summary', 'l.created_at', 'a.name as admin_name'
+                'l.summary', 'l.change_detail', 'l.created_at', 'a.name as admin_name'
             )
             ->orderBy('l.created_at', 'desc')
             ->forPage($page, $size)

@@ -118,7 +118,7 @@ class MemberCertRepository
      * 요청한 계정 중 내 교회 소속(활성)인 계정만 반환 — 다른 교회 계정 처리 방지
      *
      * @param int[] $accountNos
-     * @return object[] account_no, name, phone
+     * @return object[] account_no, name, phone, email
      */
     public function getOwnAccounts(int $churchId, array $accountNos): array
     {
@@ -130,7 +130,7 @@ class MemberCertRepository
             ->where('church_no', $churchId)
             ->where('status', 'ALIVE')
             ->whereIn('account_no', $accountNos)
-            ->get(['account_no', 'name', 'phone'])
+            ->get(['account_no', 'name', 'phone', 'email'])
             ->all();
     }
 

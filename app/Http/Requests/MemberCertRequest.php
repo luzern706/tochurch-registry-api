@@ -31,7 +31,7 @@ class MemberCertRequest extends FormRequest
                 'account_no' => ['required', 'integer', 'min:1'],
                 'reason'     => ['nullable', 'string', 'max:300'],
             ],
-            'reset' => [
+            'getContact', 'reset' => [
                 'account_no' => ['required', 'integer', 'min:1'],
             ],
             default => [],

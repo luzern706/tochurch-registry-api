@@ -67,6 +67,37 @@ class SystemService
         }
     }
 
+    /** 재정 수정·삭제의 이전 값을 한 줄로. 그 밖의 로그는 '' */
+    private function financeChangeText(object $log): string
+    {
+        $financeMenus = [AuditMenuCode::OFFERING, AuditMenuCode::EXPENSE, AuditMenuCode::BUDGET, AuditMenuCode::FINANCE_SETTING];
+        if (!in_array($log->menu_code, $financeMenus, true)) {
+            return '';
+        }
+
+        $labels = [
+            'amount' => '금액', 'category' => '항목', 'offer_date' => '헌금일', 'expense_date' => '지출일',
+            'year' => '연도', 'method' => '방법', 'ledger' => '원장', 'purpose' => '용도', 'vendor' => '거래처',
+            'note' => '비고', 'name' => '이름',
+        ];
+        $detail = json_decode((string) $log->change_detail, true);
+        $parts  = [];
+        $text   = fn ($key, $value) => $key === 'amount' ? number_format((int) $value) . '원' : (is_scalar($value) ? (string) $value : '-');
+
+        foreach ($detail['changes'] ?? [] as $key => $change) {
+            if (isset($labels[$key])) {
+                $parts[] = "{$labels[$key]} {$text($key, $change['before'] ?? null)} → {$text($key, $change['after'] ?? null)}";
+            }
+        }
+        foreach ($detail['deleted'] ?? [] as $key => $value) {
+            if (isset($labels[$key])) {
+                $parts[] = "{$labels[$key]} {$text($key, $value)}";
+            }
+        }
+
+        return implode(' · ', $parts);
+    }
+
     public function getAuditLogs(array $filters, int $churchId): JsonResponse
     {
         try {
@@ -85,6 +116,7 @@ class SystemService
                     'action_label' => AuditActionType::label($log->action_type),
                     'target'       => $log->target_label ?: $log->summary,
                     'summary'      => $log->summary,
+                    'detail'       => $this->financeChangeText($log),
                 ];
             }, $data['list']->all());
 

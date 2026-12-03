@@ -36,6 +36,7 @@ class MemberRequest extends FormRequest
             'register'  => $this->registerRules(),
             'update'    => $this->updateRules(),
             'delete'    => $this->deleteRules(),
+            'getLinkedData', 'getOrganizations' => $this->detailRules(),
             default     => [],
         };
     }
@@ -158,7 +159,8 @@ class MemberRequest extends FormRequest
     private function deleteRules(): array
     {
         return [
-            'member_id' => ['required', 'integer', 'min:1'],
+            'member_id'    => ['required', 'integer', 'min:1'],
+            'purge_linked' => ['nullable', 'boolean'],
         ];
     }
 

@@ -101,6 +101,31 @@ class AuditLogHelper
     /**
      * 그 외 액션 (LOGIN, LOGOUT, ASSIGN, UNASSIGN, ENROLL, WITHDRAW, BULK_UPDATE, SEND)
      */
+    /**
+     * 열람 액션 로그. 한 화면이 여러 API 를 부르거나 페이지를 넘길 때 줄이 쌓이지 않도록
+     * 같은 사람·같은 대상·같은 문구는 1분에 한 번만 남긴다.
+     */
+    public static function logView(
+        int $memberId,
+        int $churchId,
+        string $menuCode,
+        string $summary,
+        string|int|null $targetId = null,
+        ?string $targetLabel = null,
+    ): void {
+        try {
+            /** @var AuditLogRepository $repo */
+            $repo = app(AuditLogRepository::class);
+            if ($repo->existsRecent($churchId, $memberId, $menuCode, AuditActionType::VIEW, self::clip($summary, 500), $targetId === null ? null : (string) $targetId, 1)) {
+                return;
+            }
+        } catch (\Throwable $e) {
+            LogHelper::logWrite("[AuditLogHelper] logView check error: " . $e->getMessage(), "audit");
+        }
+
+        self::logAction($memberId, $churchId, $menuCode, AuditActionType::VIEW, $summary, $targetId, $targetLabel);
+    }
+
     public static function logAction(
         int $memberId,
         int $churchId,

@@ -100,6 +100,8 @@ class MemberService
             unset($member->password);
             $profile = $this->memberRepository->getMemberProfileByMemberId($memberId);
 
+            AuditLogHelper::logView($authMemberId, $churchId, AuditMenuCode::MEMBER, "교인 상세 조회: {$member->name}", $memberId, $member->name);
+
             return ApiResponse::success([
                 'member'        => $member,
                 'profile'       => $profile,
@@ -333,7 +335,63 @@ class MemberService
         }
     }
 
-    public function deleteMember(int $authMemberId, int $memberId): JsonResponse
+    public function getLinkedData(int $memberId): JsonResponse
+    {
+        try {
+            $member = $this->findChurchMember($memberId);
+            if ($member instanceof JsonResponse) {
+                return $member;
+            }
+
+            return ApiResponse::success([
+                'member_id' => $memberId,
+                'name'      => $member->name,
+                'list'      => $this->memberRepository->getLinkedCounts($memberId),
+            ]);
+        } catch (\Exception $e) {
+            LogHelper::logWrite("[MemberService] getLinkedData error: " . $e->getMessage(), "member");
+            return ApiResponse::fail('INTERNAL_ERROR', '연결 기록 조회 중 오류가 발생했습니다.', 500);
+        }
+    }
+
+    public function getMemberOrganizations(int $memberId): JsonResponse
+    {
+        try {
+            $member = $this->findChurchMember($memberId);
+            if ($member instanceof JsonResponse) {
+                return $member;
+            }
+
+            return ApiResponse::success([
+                'list' => $this->memberRepository->getOrganizationsOfMember($memberId, (int) $member->church_id),
+            ]);
+        } catch (\Exception $e) {
+            LogHelper::logWrite("[MemberService] getMemberOrganizations error: " . $e->getMessage(), "member");
+            return ApiResponse::fail('INTERNAL_ERROR', '소속 조직 조회 중 오류가 발생했습니다.', 500);
+        }
+    }
+
+    /** 토큰의 교회에 속한 교인만 돌려준다. 아니면 실패 응답. */
+    private function findChurchMember(int $memberId): object
+    {
+        $churchId = JwtHelper::getChurchIdFromRequest();
+        if ($churchId === null) {
+            return ApiResponse::fail('TOKEN_INVALID', '인증이 필요합니다.', 401);
+        }
+
+        $member = $this->memberRepository->getMemberById($memberId);
+        if ($member === null || (int) $member->church_id !== $churchId) {
+            return ApiResponse::fail('NOT_FOUND', '교인 정보를 찾을 수 없습니다.', 404);
+        }
+
+        return $member;
+    }
+
+    /**
+     * 교인 삭제. $purgeLinked 가 true 면 연결 기록까지 지운다(오입력·중복 등록용).
+     * 이전·제적은 삭제가 아니라 상태 변경(update)으로 처리한다.
+     */
+    public function deleteMember(int $authMemberId, int $memberId, bool $purgeLinked = false, bool $canDeleteOffering = false): JsonResponse
     {
         try {
             $churchId = JwtHelper::getChurchIdFromRequest();
@@ -350,16 +408,38 @@ class MemberService
                 return ApiResponse::fail('NOT_FOUND', '교인 정보를 찾을 수 없습니다.', 404);
             }
 
-            $this->memberRepository->softDeleteMember($memberId);
+            $deleted = ['member_no' => $member->member_no, 'email' => $member->email, 'name' => $member->name];
+            $summary = "교인 삭제(soft): {$member->name} ({$member->member_no})";
+
+            if ($purgeLinked) {
+                $offerings = $this->memberRepository->getOfferingRows($memberId);
+                if ($offerings !== [] && !$canDeleteOffering) {
+                    return ApiResponse::fail('INSUFFICIENT_PERMISSION', '헌금 기록이 있는 교인은 헌금 권한이 있는 관리자만 완전 삭제할 수 있습니다.', 403);
+                }
+
+                $counts = array_values(array_filter($this->memberRepository->getLinkedCounts($memberId), fn ($c) => $c['count'] > 0));
+                // 지운 헌금은 금액·날짜를 활동 로그에 남긴다
+                $deleted['linked']    = array_column($counts, 'count', 'label');
+                $deleted['offerings'] = $offerings;
+                $summary = "교인 완전 삭제(연결 기록 포함): {$member->name} ({$member->member_no})"
+                    . ($offerings !== [] ? ' · 헌금 ' . count($offerings) . '건 ' . number_format(array_sum(array_column($offerings, 'amount'))) . '원' : '');
+            }
+
+            DB::transaction(function () use ($memberId, $purgeLinked) {
+                if ($purgeLinked) {
+                    $this->memberRepository->deleteLinkedRecords($memberId);
+                }
+                $this->memberRepository->softDeleteMember($memberId);
+            });
 
             AuditLogHelper::logDelete(
                 memberId:    $authMemberId,
                 churchId:    $churchId,
                 menuCode:    AuditMenuCode::MEMBER,
-                summary:     "교인 삭제(soft): {$member->name} ({$member->member_no})",
+                summary:     $summary,
                 targetId:    (string) $memberId,
                 targetLabel: $member->name,
-                deleted:     ['member_no' => $member->member_no, 'email' => $member->email, 'name' => $member->name],
+                deleted:     $deleted,
             );
 
             return ApiResponse::success(['member_id' => $memberId]);

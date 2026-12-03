@@ -63,6 +63,7 @@ class Kernel extends HttpKernel
         'jwt.auth'   => \App\Http\Middleware\JwtAuthMiddleware::class,
         'super.auth' => \App\Http\Middleware\SuperAdminMiddleware::class,
         'permission' => \App\Http\Middleware\CheckPermissionMiddleware::class,
+        'audit.view' => \App\Http\Middleware\AuditViewMiddleware::class,
         'password.confirm' => \Illuminate\Auth\Middleware\RequirePassword::class,
         'precognitive' => \Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests::class,
         'signed' => \App\Http\Middleware\ValidateSignature::class,

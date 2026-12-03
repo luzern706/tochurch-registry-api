@@ -16,6 +16,10 @@ class AuditActionType
     /** 로그아웃 */
     const LOGOUT = 'LOGOUT';
 
+    // ========== 열람 ==========
+    /** 개인정보·재정 화면 열람 */
+    const VIEW = 'VIEW';
+
     // ========== 공통 CRUD ==========
     /** 생성 */
     const CREATE = 'CREATE';
@@ -88,6 +92,7 @@ class AuditActionType
             self::HOLD        => '보류',
             self::REJECT      => '반려',
             self::APPROVE     => '승인',
+            self::VIEW        => '조회',
         ];
         return $labels[$action] ?? $action;
     }
@@ -114,6 +119,7 @@ class AuditActionType
             self::HOLD,
             self::REJECT,
             self::APPROVE,
+            self::VIEW,
         ];
     }
 }

@@ -181,6 +181,76 @@ class MemberRepository
     }
 
     /**
+     * 교인 한 명에게 연결된 기록 — 삭제 전 안내와 완전 삭제에서 같은 대상을 쓴다.
+     * 키 => [화면 라벨, 테이블, 교인 컬럼들]
+     */
+    private const LINKED_TABLES = [
+        'prayer'             => ['기도제목',   'reg_prayer_records',       ['member_id']],
+        'attendance'         => ['출석',       'reg_attendance_records',   ['member_id']],
+        'visit'              => ['심방',       'reg_visit_records',        ['member_id']],
+        'offering'           => ['헌금',       'reg_offering_records',     ['member_id']],
+        'education'          => ['교육 수강',  'reg_education_records',    ['member_id']],
+        'education_attend'   => ['교육 출석',  'reg_education_attendance', ['member_id']],
+        'service'            => ['봉사',       'reg_service_members',      ['member_id']],
+        'service_attendance' => ['봉사 출석',  'reg_service_attendance',   ['member_id']],
+        'family'             => ['가족 관계',  'reg_families',             ['member_id', 'related_member_id']],
+        'organization'       => ['소속 조직',  'reg_member_organizations', ['member_id']],
+    ];
+
+    /** @return array<int, array{key:string,label:string,count:int}> */
+    public function getLinkedCounts(int $memberId): array
+    {
+        $result = [];
+        foreach (self::LINKED_TABLES as $key => [$label, $table, $columns]) {
+            $result[] = [
+                'key'   => $key,
+                'label' => $label,
+                'count' => (int) $this->linkedQuery($table, $columns, $memberId)->count(),
+            ];
+        }
+
+        return $result;
+    }
+
+    public function getOfferingRows(int $memberId): array
+    {
+        return DB::table('reg_offering_records')
+            ->where('member_id', $memberId)
+            ->orderBy('offer_date')
+            ->get(['id', 'offer_date', 'category', 'amount', 'method', 'ledger'])
+            ->map(fn ($r) => (array) $r)
+            ->all();
+    }
+
+    public function deleteLinkedRecords(int $memberId): void
+    {
+        foreach (self::LINKED_TABLES as [, $table, $columns]) {
+            $this->linkedQuery($table, $columns, $memberId)->delete();
+        }
+    }
+
+    private function linkedQuery(string $table, array $columns, int $memberId)
+    {
+        return DB::table($table)->where(function ($q) use ($columns, $memberId) {
+            foreach ($columns as $column) {
+                $q->orWhere($column, $memberId);
+            }
+        });
+    }
+
+    public function getOrganizationsOfMember(int $memberId, int $churchId): array
+    {
+        return DB::table('reg_member_organizations as mo')
+            ->join('reg_organizations as o', 'o.id', '=', 'mo.organization_id')
+            ->where('mo.member_id', $memberId)
+            ->where('o.church_id', $churchId)
+            ->orderByDesc('mo.is_primary')
+            ->orderBy('mo.id')
+            ->get(['mo.organization_id', 'o.name', 'mo.is_primary', 'mo.joined_at'])
+            ->all();
+    }
+
+    /**
      * 동일인 확인 후보 — 이름 일치 OR 휴대폰(숫자만 비교) 일치.
      * 정렬: 이름+휴대폰 모두 일치 → 휴대폰만 → 이름만, 생년월일 일치는 같은 그룹 안에서 우선.
      */

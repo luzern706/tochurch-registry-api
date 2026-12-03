@@ -144,6 +144,12 @@ Route::prefix('v4/member')->middleware(['jwt.auth', 'permission:MEMBER'])->group
     Route::post('/update',   [MemberController::class, 'update']);
     Route::post('/delete',   [MemberController::class, 'delete']);
 
+    // 삭제 전 연결 기록 건수 안내 / 교인 상세의 소속 조직 지정 (조직 구성 관리는 아래 SETTING 권한 그대로)
+    Route::post('/getLinkedData',        [MemberController::class, 'getLinkedData']);
+    Route::post('/getOrganizations',     [MemberController::class, 'getOrganizations']);
+    Route::post('/assignOrganization',   [OrganizationController::class, 'assignMember']);
+    Route::post('/unassignOrganization', [OrganizationController::class, 'unassignMember']);
+
     // 가입 연동 대기(교회로 회원 → 교적 매칭/신규등록/보류/반려) — 연동/신규등록은 기존 update/register 재사용
     Route::post('/getJoinRequestList', [MemberJoinRequestController::class, 'getJoinRequestList']);
     Route::post('/holdJoinRequest',    [MemberJoinRequestController::class, 'holdJoinRequest']);
@@ -157,6 +163,7 @@ Route::prefix('v4/memberCert')->middleware(['jwt.auth', 'permission:MEMBER_CERT,
     Route::post('/approve', [MemberCertController::class, 'approve']);
     Route::post('/reject',  [MemberCertController::class, 'reject']);
     Route::post('/reset',   [MemberCertController::class, 'reset']);
+    Route::post('/getContact', [MemberCertController::class, 'getContact']);
 });
 
 // 조직 사이드바 트리 (좌측 메뉴 그룹 목록 — 전 역할 공통 노출, SETTING 권한과 무관)
@@ -339,9 +346,9 @@ Route::prefix('v4/education')->middleware(['jwt.auth', 'permission:EDUCATION'])-
 
 // 헌금 관리
 Route::prefix('v4/offering')->middleware(['jwt.auth', 'permission:OFFERING'])->group(function () {
-    Route::post('/getList',         [OfferingController::class, 'getList']);
-    Route::post('/getDetail',       [OfferingController::class, 'getDetail']);
-    Route::post('/getListByMember', [OfferingController::class, 'getListByMember']);
+    Route::post('/getList',         [OfferingController::class, 'getList'])->middleware('audit.view:OFFERING,헌금 내역 조회');
+    Route::post('/getDetail',       [OfferingController::class, 'getDetail'])->middleware('audit.view:OFFERING,헌금 상세 조회');
+    Route::post('/getListByMember', [OfferingController::class, 'getListByMember'])->middleware('audit.view:OFFERING,교인별 헌금 조회');
     Route::post('/register', [OfferingController::class, 'register']);
     Route::post('/update',   [OfferingController::class, 'update']);
     Route::post('/delete',   [OfferingController::class, 'delete']);
@@ -349,8 +356,8 @@ Route::prefix('v4/offering')->middleware(['jwt.auth', 'permission:OFFERING'])->g
 
 // 지출 관리
 Route::prefix('v4/expense')->middleware(['jwt.auth', 'permission:EXPENSE'])->group(function () {
-    Route::post('/getList',           [ExpenseController::class, 'getList']);
-    Route::post('/getDetail',         [ExpenseController::class, 'getDetail']);
+    Route::post('/getList',           [ExpenseController::class, 'getList'])->middleware('audit.view:EXPENSE,지출 내역 조회');
+    Route::post('/getDetail',         [ExpenseController::class, 'getDetail'])->middleware('audit.view:EXPENSE,지출 상세 조회');
     Route::post('/register',          [ExpenseController::class, 'register']);
     Route::post('/update',            [ExpenseController::class, 'update']);
     Route::post('/delete',            [ExpenseController::class, 'delete']);
@@ -361,7 +368,7 @@ Route::prefix('v4/expense')->middleware(['jwt.auth', 'permission:EXPENSE'])->gro
 
 // 예산 관리
 Route::prefix('v4/budget')->middleware(['jwt.auth', 'permission:BUDGET'])->group(function () {
-    Route::post('/getStatus', [BudgetController::class, 'getStatus']);
+    Route::post('/getStatus', [BudgetController::class, 'getStatus'])->middleware('audit.view:BUDGET,예산 현황 조회');
     Route::post('/register',  [BudgetController::class, 'register']);
     Route::post('/update',    [BudgetController::class, 'update']);
     Route::post('/delete',    [BudgetController::class, 'delete']);
@@ -369,8 +376,8 @@ Route::prefix('v4/budget')->middleware(['jwt.auth', 'permission:BUDGET'])->group
 
 // 재정 보고서
 Route::prefix('v4/financeReport')->middleware(['jwt.auth', 'permission:FINANCE_REPORT'])->group(function () {
-    Route::post('/getMonthly', [FinanceReportController::class, 'getMonthly']);
-    Route::post('/getAnnual',  [FinanceReportController::class, 'getAnnual']);
+    Route::post('/getMonthly', [FinanceReportController::class, 'getMonthly'])->middleware('audit.view:FINANCE_REPORT,월간 재정 보고서 조회');
+    Route::post('/getAnnual',  [FinanceReportController::class, 'getAnnual'])->middleware('audit.view:FINANCE_REPORT,연간 재정 보고서 조회');
 });
 
 // 재정 설정 (정책 값만 — 계정과목/초기이월금/결산·마감 실행/영수증 발행은 미구현)
@@ -382,7 +389,7 @@ Route::prefix('v4/financeSetting')->middleware(['jwt.auth', 'permission:FINANCE_
 
 // 재정 계좌관리 (설정 > 계좌관리) — 관리 자체는 FINANCE_SETTING 권한자만
 Route::prefix('v4/financeAccount')->middleware(['jwt.auth', 'permission:FINANCE_SETTING'])->group(function () {
-    Route::post('/getList',  [FinanceAccountController::class, 'getList']);
+    Route::post('/getList',  [FinanceAccountController::class, 'getList'])->middleware('audit.view:FINANCE_SETTING,계좌 목록 조회');
     Route::post('/register', [FinanceAccountController::class, 'register']);
     Route::post('/update',   [FinanceAccountController::class, 'update']);
     Route::post('/delete',   [FinanceAccountController::class, 'delete']);
@@ -446,9 +453,9 @@ Route::prefix('v4/report')->middleware(['jwt.auth', 'permission:REPORT'])->group
     Route::post('/getAttendanceStatsByOrg',    [ReportController::class, 'getAttendanceStatsByOrg']);
     Route::post('/getStatsByService',          [ReportController::class, 'getStatsByService']);
     Route::post('/getMemberRateDistribution',  [ReportController::class, 'getMemberRateDistribution']);
-    Route::post('/getOfferingStats',   [ReportController::class, 'getOfferingStats']);
+    Route::post('/getOfferingStats',   [ReportController::class, 'getOfferingStats'])->middleware('audit.view:FINANCE_STATS,헌금 통계 조회');
     Route::post('/getVisitStats',      [ReportController::class, 'getVisitStats']);
     Route::post('/getDashboard',       [ReportController::class, 'getDashboard']);
-    Route::post('/getFinanceDashboard', [ReportController::class, 'getFinanceDashboard']);
-    Route::post('/getFinanceStats',     [ReportController::class, 'getFinanceStats']);
+    Route::post('/getFinanceDashboard', [ReportController::class, 'getFinanceDashboard'])->middleware('audit.view:FINANCE_STATS,재정 대시보드 조회');
+    Route::post('/getFinanceStats',     [ReportController::class, 'getFinanceStats'])->middleware('audit.view:FINANCE_STATS,재정 통계 조회');
 });

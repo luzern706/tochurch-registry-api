@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Constants\AuditMenuCode;
 use App\Helpers\ApiResponse;
 use App\Helpers\JwtHelper;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\MemberRequest;
 use App\Services\MemberService;
+use App\Services\PermissionService;
 use Illuminate\Http\JsonResponse;
 
 class MemberController extends Controller
@@ -105,6 +107,32 @@ class MemberController extends Controller
         }
 
         $validated = $request->validated();
-        return $this->memberService->deleteMember($authMemberId, (int) $validated['member_id']);
+        // 연결 기록까지 지울 때 헌금이 있으면 헌금 권한이 필요하다
+        $role = JwtHelper::getAdminRoleFromRequest();
+        $canDeleteOffering = $role === 'admin' || app(PermissionService::class)->hasMenuAccess(
+            (int) JwtHelper::getChurchIdFromRequest(), $role, AuditMenuCode::OFFERING, $authMemberId
+        );
+
+        return $this->memberService->deleteMember($authMemberId, (int) $validated['member_id'], (bool) ($validated['purge_linked'] ?? false), $canDeleteOffering);
+    }
+
+    public function getLinkedData(MemberRequest $request): JsonResponse
+    {
+        $authMemberId = JwtHelper::getAdminNoFromRequest($request);
+        if ($authMemberId === null) {
+            return ApiResponse::fail('TOKEN_INVALID', '인증이 필요합니다.', 401);
+        }
+
+        return $this->memberService->getLinkedData((int) $request->validated()['member_id']);
+    }
+
+    public function getOrganizations(MemberRequest $request): JsonResponse
+    {
+        $authMemberId = JwtHelper::getAdminNoFromRequest($request);
+        if ($authMemberId === null) {
+            return ApiResponse::fail('TOKEN_INVALID', '인증이 필요합니다.', 401);
+        }
+
+        return $this->memberService->getMemberOrganizations((int) $request->validated()['member_id']);
     }
 }
