@@ -76,17 +76,21 @@ class AttendanceService
                 if (!isset($validSet[$mid])) {
                     continue;
                 }
-                $rows[] = [
+                $row = [
                     'member_id'   => $mid,
                     'service_id'  => $serviceId,
                     'church_id'   => $churchId,
                     'attend_date' => $attendDate,
                     'status'      => $r['status'] ?? 'unknown',
-                    'note'        => $r['note'] ?? null,
                     'recorded_by' => $authMemberId,
                     'created_at'  => $now,
                     'updated_at'  => $now,
                 ];
+                // note 를 보내지 않은 요청(주간 입력)은 기존 메모를 건드리지 않는다
+                if (array_key_exists('note', $r)) {
+                    $row['note'] = $r['note'];
+                }
+                $rows[] = $row;
             }
 
             $saved = 0;

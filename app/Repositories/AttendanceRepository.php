@@ -10,6 +10,7 @@ class AttendanceRepository
      * (member_id, service_id, attend_date) unique key 기준 UPSERT
      *
      * 입력된 row 만 저장 (미체크는 row 없음 = unknown 으로 표시).
+     * note 키가 있는 row 만 메모를 덮어쓴다.
      */
     public function upsertAttendances(array $rows): int
     {
@@ -17,11 +18,25 @@ class AttendanceRepository
             return 0;
         }
 
-        return DB::table('reg_attendance_records')->upsert(
-            $rows,
-            ['member_id', 'service_id', 'attend_date'],
-            ['status', 'note', 'recorded_by', 'updated_at']
-        );
+        // upsert 는 한 번에 같은 컬럼 구성만 받으므로 note 유무로 나눈다
+        $withNote    = array_values(array_filter($rows, fn ($r) => array_key_exists('note', $r)));
+        $withoutNote = array_values(array_filter($rows, fn ($r) => !array_key_exists('note', $r)));
+
+        return DB::transaction(function () use ($withNote, $withoutNote) {
+            $affected = 0;
+            foreach ([[$withNote, ['note']], [$withoutNote, []]] as [$group, $extra]) {
+                if (empty($group)) {
+                    continue;
+                }
+                $affected += DB::table('reg_attendance_records')->upsert(
+                    $group,
+                    ['member_id', 'service_id', 'attend_date'],
+                    array_merge(['status', 'recorded_by', 'updated_at'], $extra)
+                );
+            }
+
+            return $affected;
+        });
     }
 
     /**
