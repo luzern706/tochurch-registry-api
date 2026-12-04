@@ -224,6 +224,10 @@ class ReportService
             $monthlyTrend = $this->reportRepository->getOfferingMonthlyTrend($churchId, $fromDate, $toDate, $category);
             $pivot        = $this->reportRepository->getOfferingCategoryMonthlyPivot($churchId, $fromDate, $toDate);
 
+            $weekly = ($input['group_by'] ?? null) === 'week'
+                ? ['weekly_pivot' => $this->reportRepository->getOfferingCategoryWeeklyPivot($churchId, $fromDate, $toDate)]
+                : [];
+
             return ApiResponse::success([
                 'from_date'      => $fromDate,
                 'to_date'        => $toDate,
@@ -233,7 +237,7 @@ class ReportService
                 'by_category'    => $byCategory,
                 'monthly_trend'  => $monthlyTrend,
                 'pivot'          => $pivot,
-            ]);
+            ] + $weekly);
         } catch (\Exception $e) {
             LogHelper::logWrite("[ReportService] getOfferingStats error: " . $e->getMessage(), "report");
             return ApiResponse::fail('INTERNAL_ERROR', '헌금 통계 조회 중 오류가 발생했습니다.', 500);

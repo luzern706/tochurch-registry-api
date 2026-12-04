@@ -369,6 +369,23 @@ class ReportRepository
             ->toArray();
     }
 
+    // 주(일요일 시작) x 헌금항목 교차표 — 기간별 조회의 주별 보기
+    public function getOfferingCategoryWeeklyPivot(int $churchId, string $fromDate, string $toDate): array
+    {
+        return DB::table('reg_offering_records')
+            ->select(
+                DB::raw('DATE_FORMAT(DATE_SUB(offer_date, INTERVAL (DAYOFWEEK(offer_date) - 1) DAY), "%Y-%m-%d") as week_start'),
+                'category',
+                DB::raw('SUM(amount) as total_amount')
+            )
+            ->where('church_id', $churchId)
+            ->whereBetween('offer_date', [$fromDate, $toDate])
+            ->groupBy('week_start', 'category')
+            ->orderBy('week_start', 'asc')
+            ->get()
+            ->toArray();
+    }
+
     // ─────────────── 심방 통계 ───────────────
 
     public function getVisitCount(int $churchId, string $fromDate, string $toDate, ?int $visitorMemberId): int

@@ -24,6 +24,22 @@ class MemberCertService
         $this->repository = $repository;
     }
 
+    // 대시보드용 건수 — 개인정보를 내려주지 않으므로 열람 로그를 남기지 않는다
+    public function getCounts(): JsonResponse
+    {
+        try {
+            $churchId = JwtHelper::getChurchIdFromRequest();
+            if ($churchId === null) {
+                return ApiResponse::fail('TOKEN_INVALID', '인증이 필요합니다.', 401);
+            }
+
+            return ApiResponse::success($this->repository->getCounts($churchId));
+        } catch (\Exception $e) {
+            LogHelper::logWrite("[MemberCertService] getCounts error: " . $e->getMessage(), "member");
+            return ApiResponse::fail('INTERNAL_ERROR', '성도 인증 건수 조회 중 오류가 발생했습니다.', 500);
+        }
+    }
+
     public function getList(int $authMemberId, array $filters): JsonResponse
     {
         try {

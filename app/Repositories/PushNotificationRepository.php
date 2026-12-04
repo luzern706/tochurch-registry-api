@@ -86,7 +86,7 @@ class PushNotificationRepository
         }
 
         $orgSub = DB::table('reg_member_organizations')
-            ->select('member_id', DB::raw('MIN(organization_id) as organization_id'))
+            ->select('member_id', DB::raw('COALESCE(MIN(CASE WHEN is_primary = 1 THEN organization_id END), MIN(organization_id)) as organization_id'))
             ->groupBy('member_id');
 
         $members = DB::table('reg_members as m')

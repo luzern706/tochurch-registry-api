@@ -25,6 +25,7 @@ class ReportRequest extends FormRequest
             ],
             'getOfferingStats'   => $this->dateRangeRules() + [
                 'category' => ['nullable', 'string', 'max:50'],
+                'group_by' => ['nullable', 'in:month,week'],
             ],
             'getVisitStats'      => $this->dateRangeRules() + [
                 'visitor_member_id' => ['nullable', 'integer', 'min:1'],

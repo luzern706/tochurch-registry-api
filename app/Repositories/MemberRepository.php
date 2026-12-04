@@ -19,7 +19,7 @@ class MemberRepository
 
         // 교인당 대표 소속 1건만 가져오는 서브쿼리 (복수 소속 시 중복 행 방지, VisitRepository와 동일 패턴)
         $orgSub = DB::table('reg_member_organizations')
-            ->select('member_id', DB::raw('MIN(organization_id) as organization_id'))
+            ->select('member_id', DB::raw('COALESCE(MIN(CASE WHEN is_primary = 1 THEN organization_id END), MIN(organization_id)) as organization_id'))
             ->groupBy('member_id');
 
         $query = DB::table($m)
@@ -104,6 +104,19 @@ class MemberRepository
             ->where('id', $memberId)
             ->where('is_deleted', 0)
             ->first();
+    }
+
+    /** 이 교인 정보를 마지막으로 수정한 관리자 이름·시각 (동시 수정 안내용) */
+    public function getLastEditor(int $churchId, int $memberId): ?stdClass
+    {
+        return DB::table('reg_audit_logs as l')
+            ->leftJoin('gh_church_admin as a', 'a.admin_no', '=', 'l.member_id')
+            ->where('l.church_id', $churchId)
+            ->where('l.menu_code', 'MEMBER')
+            ->where('l.target_id', (string) $memberId)
+            ->where('l.action_type', 'UPDATE')
+            ->orderByDesc('l.audit_no')
+            ->first(['a.name', 'l.created_at']);
     }
 
     public function getMemberProfileByMemberId(int $memberId): ?stdClass
@@ -259,7 +272,7 @@ class MemberRepository
         $phoneExpr = "REPLACE(REPLACE(REPLACE(m.phone, '-', ''), ' ', ''), '.', '')";
 
         $orgSub = DB::table('reg_member_organizations')
-            ->select('member_id', DB::raw('MIN(organization_id) as organization_id'))
+            ->select('member_id', DB::raw('COALESCE(MIN(CASE WHEN is_primary = 1 THEN organization_id END), MIN(organization_id)) as organization_id'))
             ->groupBy('member_id');
 
         $query = DB::table('reg_members as m')

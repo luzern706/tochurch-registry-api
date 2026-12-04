@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\MemberCertRequest;
 use App\Services\MemberCertService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class MemberCertController extends Controller
 {
@@ -26,6 +27,15 @@ class MemberCertController extends Controller
         }
 
         return $this->service->getList($authMemberId, $request->validated());
+    }
+
+    public function getCounts(Request $request): JsonResponse
+    {
+        if (JwtHelper::getAdminNoFromRequest($request) === null) {
+            return ApiResponse::fail('TOKEN_INVALID', '인증이 필요합니다.', 401);
+        }
+
+        return $this->service->getCounts();
     }
 
     public function approve(MemberCertRequest $request): JsonResponse

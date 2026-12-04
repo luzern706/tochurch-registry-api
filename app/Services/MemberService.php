@@ -40,6 +40,17 @@ class MemberService
     /**
      * reg_member_profiles 직접 입력 가능 컬럼 화이트리스트
      */
+    /**
+     * 상세 화면 「기본정보」에서 저장하는 항목 — 이 값들이 화면을 연 뒤 바뀌었으면 동시 수정으로 본다.
+     * (상태 변경·사진·앱 연결처럼 이 화면이 덮어쓰지 않는 값은 넣지 않는다)
+     */
+    private const EDIT_REVISION_FIELDS = [
+        'name', 'phone', 'email', 'gender', 'birth_date', 'birth_type', 'memo',
+        'address_zip', 'address_main', 'address_detail',
+        'marriage_status', 'is_household_head', 'position', 'attendance_grade', 'member_type',
+        'registered_at', 'baptism_grade', 'registration_type', 'previous_church', 'occupation',
+    ];
+
     private const PROFILE_FILLABLE = [
         'member_type', 'member_type_source', 'position', 'baptism_grade',
         'attendance_grade', 'ordained_at', 'ordained_church', 'baptism_at',
@@ -103,6 +114,7 @@ class MemberService
             AuditLogHelper::logView($authMemberId, $churchId, AuditMenuCode::MEMBER, "교인 상세 조회: {$member->name}", $memberId, $member->name);
 
             return ApiResponse::success([
+                'revision'      => $this->editRevision($member, $profile),
                 'member'        => $member,
                 'profile'       => $profile,
                 'app_link'      => $this->resolveAppLink($churchId, $member),
@@ -273,6 +285,26 @@ class MemberService
         }
     }
 
+    private function editRevision(object $member, ?object $profile): string
+    {
+        $values = array_merge((array) $profile, (array) $member);
+
+        return md5(json_encode(array_map(
+            fn (string $k) => (string) ($values[$k] ?? ''),
+            self::EDIT_REVISION_FIELDS
+        )));
+    }
+
+    private function conflictMessage(int $churchId, int $memberId): string
+    {
+        $message = '다른 곳에서 이 교인 정보를 먼저 수정했습니다.';
+        $last = $this->memberRepository->getLastEditor($churchId, $memberId);
+
+        return $last
+            ? $message . ' (' . ($last->name ?: '관리자') . ' · ' . date('m.d H:i', strtotime($last->created_at)) . ')'
+            : $message;
+    }
+
     public function updateMember(int $authMemberId, int $memberId, array $input): JsonResponse
     {
         try {
@@ -284,6 +316,14 @@ class MemberService
             $member = $this->memberRepository->getMemberById($memberId);
             if ($member === null || (int) $member->church_id !== $churchId) {
                 return ApiResponse::fail('NOT_FOUND', '교인 정보를 찾을 수 없습니다.', 404);
+            }
+
+            // 화면을 연 뒤 다른 곳에서 먼저 고쳤으면 알려 준다 (base_revision 을 안 보내면 검사하지 않음)
+            if (!empty($input['base_revision'])) {
+                $current = $this->editRevision($member, $this->memberRepository->getMemberProfileByMemberId($memberId));
+                if (!hash_equals($current, (string) $input['base_revision'])) {
+                    return ApiResponse::fail('EDIT_CONFLICT', $this->conflictMessage($churchId, $memberId), 409);
+                }
             }
 
             if (!empty($input['email']) && $input['email'] !== $member->email) {
@@ -328,7 +368,12 @@ class MemberService
                 compareFields: array_keys($memberData),
             );
 
-            return ApiResponse::success(['member_id' => $memberId]);
+            $fresh = $this->memberRepository->getMemberById($memberId);
+
+            return ApiResponse::success([
+                'member_id' => $memberId,
+                'revision'  => $fresh ? $this->editRevision($fresh, $this->memberRepository->getMemberProfileByMemberId($memberId)) : null,
+            ]);
         } catch (\Exception $e) {
             LogHelper::logWrite("[MemberService] updateMember error: " . $e->getMessage(), "member");
             return ApiResponse::fail('INTERNAL_ERROR', '교인 수정 중 오류가 발생했습니다.', 500);

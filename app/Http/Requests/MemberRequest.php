@@ -138,6 +138,8 @@ class MemberRequest extends FormRequest
         // 등록 전용 파라미터(부서 매핑·세대주 가족 생성)는 수정에서 받지 않음 — 상세 화면의 조직·가족 API 사용
         $rules = $this->registerRules();
         unset($rules['organization_id'], $rules['household_head_member_id']);
+        // 동시 수정 검사용 — 상세 조회 때 받은 값
+        $rules['base_revision'] = ['nullable', 'string', 'size:32'];
         // 수정은 이전·제적·소천까지 전체 상태 변경 허용
         $rules['status'] = ['nullable', 'in:' . implode(',', MemberStatus::all())];
 

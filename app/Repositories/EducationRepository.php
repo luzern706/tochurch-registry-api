@@ -154,12 +154,20 @@ class EducationRepository
 
     public function deleteSession(int $sessionId): void
     {
-        DB::table('reg_education_sessions')->where('id', $sessionId)->delete();
+        DB::transaction(function () use ($sessionId) {
+            DB::table('reg_education_attendance')->where('session_id', $sessionId)->delete();
+            DB::table('reg_education_records')->where('session_id', $sessionId)->delete();
+            DB::table('reg_education_sessions')->where('id', $sessionId)->delete();
+        });
     }
 
     public function countEnrollmentsBySession(int $sessionId): int
     {
-        return DB::table('reg_education_records')->where('session_id', $sessionId)->count();
+        // 수강 취소(dropped)한 기록은 수강자로 세지 않는다
+        return DB::table('reg_education_records')
+            ->where('session_id', $sessionId)
+            ->where('status', '<>', 'dropped')
+            ->count();
     }
 
     // ─────────────────────────────────────────────────────────────

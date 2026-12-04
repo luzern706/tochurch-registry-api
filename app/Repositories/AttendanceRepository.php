@@ -30,10 +30,10 @@ class AttendanceRepository
      */
     public function getRosterForService(int $churchId, int $serviceId, string $attendDate, ?int $organizationId): array
     {
-        // 교인별 첫 번째 소속 조직명 서브쿼리
+        // 교인별 소속 조직명 1건 서브쿼리 — 대표 소속, 대표가 없으면 이름순 첫 번째
         $orgSub = DB::table('reg_member_organizations as mo2')
             ->join('reg_organizations as o2', 'o2.id', '=', 'mo2.organization_id')
-            ->select('mo2.member_id', DB::raw('MIN(o2.name) as organization_name'))
+            ->select('mo2.member_id', DB::raw('COALESCE(MIN(CASE WHEN mo2.is_primary = 1 THEN o2.name END), MIN(o2.name)) as organization_name'))
             ->groupBy('mo2.member_id');
 
         $query = DB::table('reg_members as m')
@@ -43,10 +43,6 @@ class AttendanceRepository
                      ->where('ar.attend_date', '=', $attendDate);
             })
             ->leftJoin('reg_member_profiles as p', 'p.member_id', '=', 'm.id')
-            ->leftJoin('reg_codes as c', function ($join) {
-                $join->on('c.code_value', '=', 'p.position')
-                     ->where('c.group_key', '=', 'position');
-            })
             ->leftJoinSub($orgSub, 'org_sub', 'org_sub.member_id', '=', 'm.id')
             ->where('m.church_id', $churchId)
             ->where('m.is_deleted', 0);
@@ -61,7 +57,7 @@ class AttendanceRepository
         return $query->orderBy('m.name', 'asc')
             ->get([
                 'm.id as member_id', 'm.member_no', 'm.name', 'm.gender', 'm.status as member_status',
-                'c.code_label as position',
+                'p.position',
                 'org_sub.organization_name',
                 'ar.id as attendance_id', 'ar.status as attendance_status',
                 'ar.note', 'ar.attend_date', 'ar.recorded_by',

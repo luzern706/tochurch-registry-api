@@ -23,7 +23,7 @@ class VisitRepository
     {
         // 교인당 대표 소속 1건만 가져오는 서브쿼리 (복수 소속 시 중복 행 방지)
         $orgSub = DB::table('reg_member_organizations')
-            ->select('member_id', DB::raw('MIN(organization_id) as organization_id'))
+            ->select('member_id', DB::raw('COALESCE(MIN(CASE WHEN is_primary = 1 THEN organization_id END), MIN(organization_id)) as organization_id'))
             ->groupBy('member_id');
 
         $query = DB::table('reg_visit_records as v')
@@ -118,7 +118,7 @@ class VisitRepository
     public function getVisitById(int $visitId): ?stdClass
     {
         $orgSub = DB::table('reg_member_organizations')
-            ->select('member_id', DB::raw('MIN(organization_id) as organization_id'))
+            ->select('member_id', DB::raw('COALESCE(MIN(CASE WHEN is_primary = 1 THEN organization_id END), MIN(organization_id)) as organization_id'))
             ->groupBy('member_id');
 
         return DB::table('reg_visit_records as v')
@@ -211,7 +211,7 @@ class VisitRepository
 
         // 교인당 대표 소속
         $orgSub = DB::table('reg_member_organizations')
-            ->select('member_id', DB::raw('MIN(organization_id) as organization_id'))
+            ->select('member_id', DB::raw('COALESCE(MIN(CASE WHEN is_primary = 1 THEN organization_id END), MIN(organization_id)) as organization_id'))
             ->groupBy('member_id');
 
         // 마지막 주일예배 출석일 (주일 서비스 없으면 전체 출석 기준)
@@ -382,7 +382,7 @@ class VisitRepository
 
         // 대표 소속 서브쿼리 (교인당 1행)
         $orgSub = DB::table('reg_member_organizations')
-            ->select('member_id', DB::raw('MIN(organization_id) as organization_id'))
+            ->select('member_id', DB::raw('COALESCE(MIN(CASE WHEN is_primary = 1 THEN organization_id END), MIN(organization_id)) as organization_id'))
             ->groupBy('member_id');
 
         // 마지막 대심방일 서브쿼리 (취소 제외)

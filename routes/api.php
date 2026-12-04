@@ -160,6 +160,7 @@ Route::prefix('v4/member')->middleware(['jwt.auth', 'permission:MEMBER'])->group
 // 성도 인증 (소속 성도 승인/거절/일괄 승인 — 무료 메뉴: 교적·재정 신청 전 교회도 사용)
 Route::prefix('v4/memberCert')->middleware(['jwt.auth', 'permission:MEMBER_CERT,free'])->group(function () {
     Route::post('/getList', [MemberCertController::class, 'getList']);
+    Route::post('/getCounts', [MemberCertController::class, 'getCounts']);
     Route::post('/approve', [MemberCertController::class, 'approve']);
     Route::post('/reject',  [MemberCertController::class, 'reject']);
     Route::post('/reset',   [MemberCertController::class, 'reset']);
