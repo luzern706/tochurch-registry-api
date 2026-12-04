@@ -151,7 +151,7 @@ class OfferingService
         }
     }
 
-    public function deleteOffering(int $authMemberId, int $offeringId): JsonResponse
+    public function deleteOffering(int $authMemberId, int $offeringId, string $reason): JsonResponse
     {
         try {
             $churchId = JwtHelper::getChurchIdFromRequest();
@@ -166,14 +166,28 @@ class OfferingService
 
             $this->offeringRepository->deleteOffering($offeringId);
 
+            // 기록은 지워지므로 삭제 전 값 전체와 사유를 감사 로그에 남긴다
+            $donor  = $offering->member_name ?? '무명';
+            $ledger = $offering->ledger ?: '원장 없음';
             AuditLogHelper::logDelete(
                 memberId:    $authMemberId,
                 churchId:    $churchId,
                 menuCode:    AuditMenuCode::OFFERING,
-                summary:     "헌금 삭제(hard): offering#{$offeringId} ({$offering->category} {$offering->amount}원)",
+                summary:     mb_substr("헌금 삭제: {$offering->offer_date} {$offering->category} " . number_format((int) $offering->amount) . "원 ({$donor}, {$ledger}) 사유: {$reason}", 0, 500),
                 targetId:    (string) $offeringId,
                 targetLabel: $offering->category,
-                deleted:     ['category' => $offering->category, 'amount' => (int) $offering->amount, 'offer_date' => $offering->offer_date],
+                deleted:     [
+                    'offer_date'  => $offering->offer_date,
+                    'category'    => $offering->category,
+                    'amount'      => (int) $offering->amount,
+                    'member_id'   => $offering->member_id,
+                    'member_name' => $offering->member_name,
+                    'method'      => $offering->method,
+                    'ledger'      => $offering->ledger,
+                    'recorded_by' => $offering->recorded_by,
+                    'created_at'  => $offering->created_at,
+                    'reason'      => $reason,
+                ],
             );
 
             return ApiResponse::success(['offering_id' => $offeringId]);

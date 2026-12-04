@@ -53,6 +53,16 @@ class MemberRepository
             $query->where("$m.status", $filters['status']);
         }
 
+        if (!empty($filters['member_type'])) {
+            $query->where('p.member_type', $filters['member_type']);
+        }
+        if (!empty($filters['position'])) {
+            $query->where('p.position', $filters['position']);
+        }
+        if (!empty($filters['registered_from'])) {
+            $query->whereBetween('p.registered_at', [$filters['registered_from'], now('Asia/Seoul')->toDateString()]);
+        }
+
         if (!empty($filters['org_ids'])) {
             $orgIds = array_map('intval', (array) $filters['org_ids']);
             $query->whereExists(function ($q) use ($orgIds, $m) {
@@ -72,6 +82,7 @@ class MemberRepository
             'name'       => ["$m.name",       'asc'],
             'birth_date' => ["$m.birth_date",  'asc'],
             'created_at' => ["$m.id",          'desc'],
+            'registered_at' => ['p.registered_at', 'desc'],
         ];
         [$sortCol, $sortDir] = $sortMap[$filters['sort_by'] ?? ''] ?? ["$m.id", 'desc'];
 
@@ -85,7 +96,7 @@ class MemberRepository
                 "$m.birth_date", "$m.birth_type",
                 "$m.status", "$m.churchero_user_id", "$m.unlinked_at",
                 "$m.address_main", "$m.created_at",
-                'p.position', 'p.member_type',
+                'p.position', 'p.member_type', 'p.registered_at',
                 'org.name as org_name',
             ])
             ->toArray();

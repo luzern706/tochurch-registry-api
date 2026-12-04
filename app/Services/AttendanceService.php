@@ -71,9 +71,15 @@ class AttendanceService
 
             $now  = now();
             $rows = [];
+            $clearIds = [];
             foreach ($records as $r) {
                 $mid = (int) $r['member_id'];
                 if (!isset($validSet[$mid])) {
+                    continue;
+                }
+                // unknown = 미체크로 되돌림 → 저장된 기록을 지운다
+                if (($r['status'] ?? 'unknown') === 'unknown') {
+                    $clearIds[] = $mid;
                     continue;
                 }
                 $row = [
@@ -81,7 +87,7 @@ class AttendanceService
                     'service_id'  => $serviceId,
                     'church_id'   => $churchId,
                     'attend_date' => $attendDate,
-                    'status'      => $r['status'] ?? 'unknown',
+                    'status'      => $r['status'],
                     'recorded_by' => $authMemberId,
                     'created_at'  => $now,
                     'updated_at'  => $now,
@@ -94,9 +100,27 @@ class AttendanceService
             }
 
             $saved = 0;
-            if (!empty($rows)) {
-                $this->attendanceRepository->upsertAttendances($rows);
-                $saved = count($rows);
+            $removed = [];
+            DB::transaction(function () use ($churchId, $serviceId, $attendDate, $rows, $clearIds, &$saved, &$removed) {
+                if (!empty($rows)) {
+                    $this->attendanceRepository->upsertAttendances($rows);
+                    $saved = count($rows);
+                }
+                if (!empty($clearIds)) {
+                    // 지우기 전 값은 감사 로그에 남긴다
+                    $removed = $this->attendanceRepository->getRecords($churchId, $serviceId, $attendDate, $clearIds);
+                    if (!empty($removed)) {
+                        $this->attendanceRepository->deleteRecords($churchId, $serviceId, $attendDate, $clearIds);
+                    }
+                }
+            });
+            $deleted = count($removed);
+            $skipped = count($records) - $saved - count($clearIds);
+
+            $detail = ['attend_date' => $attendDate, 'saved_count' => $saved, 'skipped_count' => $skipped];
+            if ($deleted > 0) {
+                $detail['deleted_count'] = $deleted;
+                $detail['deleted'] = $removed;
             }
 
             AuditLogHelper::logAction(
@@ -104,17 +128,18 @@ class AttendanceService
                 churchId:    $churchId,
                 menuCode:    AuditMenuCode::ATTENDANCE,
                 actionType:  AuditActionType::BULK_UPDATE,
-                summary:     "출석 일괄 기록: {$worship->name} {$attendDate} (저장 {$saved}건, 스킵 " . (count($records) - $saved) . "건)",
+                summary:     "출석 일괄 기록: {$worship->name} {$attendDate} (저장 {$saved}건, 삭제 {$deleted}건, 스킵 {$skipped}건)",
                 targetId:    (string) $serviceId,
                 targetLabel: $worship->name,
-                detail:      ['attend_date' => $attendDate, 'saved_count' => $saved, 'skipped_count' => count($records) - $saved],
+                detail:      $detail,
             );
 
             return ApiResponse::success([
                 'service_id'   => $serviceId,
                 'attend_date'  => $attendDate,
                 'saved_count'  => $saved,
-                'skipped_count' => count($records) - $saved,
+                'deleted_count' => $deleted,
+                'skipped_count' => $skipped,
             ]);
         } catch (\Exception $e) {
             LogHelper::logWrite("[AttendanceService] recordBulk error: " . $e->getMessage(), "attendance");

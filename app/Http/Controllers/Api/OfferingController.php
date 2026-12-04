@@ -65,7 +65,7 @@ class OfferingController extends Controller
             return ApiResponse::fail('TOKEN_INVALID', '인증이 필요합니다.', 401);
         }
         $validated = $request->validated();
-        return $this->offeringService->deleteOffering($authMemberId, (int) $validated['offering_id']);
+        return $this->offeringService->deleteOffering($authMemberId, (int) $validated['offering_id'], $validated['reason']);
     }
 
     public function getListByMember(OfferingRequest $request): JsonResponse

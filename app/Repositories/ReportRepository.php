@@ -92,12 +92,16 @@ class ReportRepository
             ->toArray();
     }
 
+    /**
+     * 새 신자 수 — 시스템 입력일이 아니라 교회 등록일(registered_at) 기준
+     */
     public function countRecentMembers(int $churchId, string $sinceDate): int
     {
-        return DB::table('reg_members')
-            ->where('church_id', $churchId)
-            ->where('is_deleted', 0)
-            ->where('created_at', '>=', $sinceDate)
+        return DB::table('reg_members as m')
+            ->join('reg_member_profiles as p', 'p.member_id', '=', 'm.id')
+            ->where('m.church_id', $churchId)
+            ->where('m.is_deleted', 0)
+            ->whereBetween('p.registered_at', [$sinceDate, now('Asia/Seoul')->toDateString()])
             ->count();
     }
 

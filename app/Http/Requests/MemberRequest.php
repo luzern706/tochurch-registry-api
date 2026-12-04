@@ -74,7 +74,11 @@ class MemberRequest extends FormRequest
             'keyword'     => ['nullable', 'string', 'max:100'],
             'search_type' => ['nullable', 'in:name,phone,email'],
             'status'      => ['nullable', 'in:' . implode(',', MemberStatus::all())],
-            'sort_by'     => ['nullable', 'in:created_at,name,birth_date'],
+            'sort_by'     => ['nullable', 'in:created_at,name,birth_date,registered_at'],
+            'member_type' => ['nullable', 'string', 'max:30'],
+            'position'    => ['nullable', 'string', 'max:30'],
+            // 교회 등록일(reg_member_profiles.registered_at) 하한 — 새 신자 목록용
+            'registered_from' => ['nullable', 'date'],
             'org_ids'     => ['nullable', 'array'],
             'org_ids.*'   => ['integer', 'min:1'],
             'page'        => ['nullable', 'integer', 'min:1'],

@@ -9,7 +9,7 @@ class AttendanceRepository
     /**
      * (member_id, service_id, attend_date) unique key 기준 UPSERT
      *
-     * 입력된 row 만 저장 (미체크는 row 없음 = unknown 으로 표시).
+     * 입력된 row 만 저장 (미체크는 row 없음 = unknown 으로 표시, 되돌리기는 deleteRecords).
      * note 키가 있는 row 만 메모를 덮어쓴다.
      */
     public function upsertAttendances(array $rows): int
@@ -37,6 +37,33 @@ class AttendanceRepository
 
             return $affected;
         });
+    }
+
+    /**
+     * 지정 교인들의 저장된 출석 기록 (삭제 전 값 보관용)
+     */
+    public function getRecords(int $churchId, int $serviceId, string $attendDate, array $memberIds): array
+    {
+        return DB::table('reg_attendance_records')
+            ->where('church_id', $churchId)
+            ->where('service_id', $serviceId)
+            ->where('attend_date', $attendDate)
+            ->whereIn('member_id', $memberIds)
+            ->get(['member_id', 'status', 'note'])
+            ->toArray();
+    }
+
+    /**
+     * 미체크로 되돌린 교인의 출석 기록 삭제 (메모 포함)
+     */
+    public function deleteRecords(int $churchId, int $serviceId, string $attendDate, array $memberIds): int
+    {
+        return DB::table('reg_attendance_records')
+            ->where('church_id', $churchId)
+            ->where('service_id', $serviceId)
+            ->where('attend_date', $attendDate)
+            ->whereIn('member_id', $memberIds)
+            ->delete();
     }
 
     /**

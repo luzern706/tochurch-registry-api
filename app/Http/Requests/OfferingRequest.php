@@ -23,7 +23,7 @@ class OfferingRequest extends FormRequest
             'getDetail'       => $this->keyRules(),
             'register'        => $this->registerRules(),
             'update'          => $this->updateRules(),
-            'delete'          => $this->keyRules(),
+            'delete'          => $this->deleteRules(),
             'getListByMember' => $this->getListByMemberRules(),
             default           => [],
         };
@@ -38,6 +38,7 @@ class OfferingRequest extends FormRequest
             'category'    => '헌금 항목',
             'amount'      => '금액',
             'method'      => '결제 방법',
+            'reason'      => '삭제 사유',
         ];
     }
 
@@ -78,6 +79,13 @@ class OfferingRequest extends FormRequest
         return [
             'offering_id' => ['required', 'integer', 'min:1'],
         ];
+    }
+
+    private function deleteRules(): array
+    {
+        return array_merge($this->keyRules(), [
+            'reason' => ['required', 'string', 'max:200'],
+        ]);
     }
 
     private function registerRules(): array
