@@ -38,24 +38,30 @@ class JwtHelper
         int    $churchId   = 0,
         string $adminRole  = 'admin',
         string $name       = '',
-        string $churchName = ''
+        string $churchName = '',
+        bool   $demo       = false
     ): string {
         self::initialize();
 
-        $payload = json_encode([
+        $claims = [
             'sub'       => $adminNo,
             'churchId'  => $churchId,
             'adminRole' => $adminRole,
             'name'      => $name,
             'iat'       => time(),
             'ttl'       => self::$ttl,
-        ]);
+        ];
+        if ($demo) {
+            $claims['demo'] = true;
+        }
 
-        return JWT::encode(
-            ['data' => Crypt::encrypt($payload), 'churchName' => $churchName],
-            self::$key_secret,
-            'HS256'
-        );
+        $outer = ['data' => Crypt::encrypt(json_encode($claims)), 'churchName' => $churchName];
+        // 화면에서 체험 안내를 띄우기 위한 표시. 실제 차단은 암호화된 data 안의 demo 값으로 한다.
+        if ($demo) {
+            $outer['demo'] = true;
+        }
+
+        return JWT::encode($outer, self::$key_secret, 'HS256');
     }
 
     /**

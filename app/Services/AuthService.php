@@ -72,6 +72,39 @@ class AuthService
         }
     }
 
+    /**
+     * 데모 체험 로그인 (비밀번호 없음, 보기 전용 토큰).
+     *
+     * 설정(DEMO_ADMIN_NO)이 가리키는 계정만 쓴다. 설정이 잘못돼 실제 교회가 열리지 않도록
+     * 교회 이름에 「(데모)」가 없으면 거부한다. 방문자마다 쌓이지 않게 로그인 기록은 남기지 않는다.
+     */
+    public function demoSignIn(): JsonResponse
+    {
+        try {
+            $adminNo = (int) config('demo.admin_no');
+            $admin   = $adminNo > 0 ? $this->authRepository->findAdminByAdminNo($adminNo) : null;
+
+            if ($admin === null || $admin->status !== 'ALIVE') {
+                return ApiResponse::fail('DEMO_UNAVAILABLE', '지금은 데모 체험을 이용할 수 없습니다.', 404);
+            }
+
+            $churchId   = (int) $admin->church_no;
+            $churchName = $this->authRepository->getChurchName($churchId) ?? '';
+
+            if (!str_contains($churchName, '(데모)')) {
+                LogHelper::logWrite("[AuthService] demoSignIn refused: church_no={$churchId} is not a demo church", "auth");
+                return ApiResponse::fail('DEMO_UNAVAILABLE', '지금은 데모 체험을 이용할 수 없습니다.', 404);
+            }
+
+            $token = JwtHelper::createToken($adminNo, $churchId, $admin->admin_type ?? 'admin', $admin->name ?? '', $churchName, true);
+
+            return ApiResponse::success(['token' => $token]);
+        } catch (\Exception $e) {
+            LogHelper::logWrite("[AuthService] demoSignIn error: " . $e->getMessage(), "auth");
+            return ApiResponse::fail('INTERNAL_ERROR', '로그인 중 오류가 발생했습니다.', 500);
+        }
+    }
+
     public function signOut(int $adminNo): JsonResponse
     {
         // JWT 는 stateless. 서버 측 토큰 폐기 없이 클라이언트가 토큰을 폐기한다.

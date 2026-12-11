@@ -26,6 +26,12 @@ class AuthController extends Controller
         return $this->authService->adminSignIn($request->validated());
     }
 
+    /** 데모 체험 로그인 (보기 전용) */
+    public function demoSignIn(): JsonResponse
+    {
+        return $this->authService->demoSignIn();
+    }
+
     /** 비밀번호 설정 링크 토큰 확인 (로그인 전) */
     public function checkSetupToken(SetupPasswordRequest $request): JsonResponse
     {

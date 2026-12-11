@@ -29,6 +29,13 @@ class ProfileService
                 return ApiResponse::fail('NOT_FOUND', '계정 정보를 찾을 수 없습니다.', 404);
             }
 
+            // 데모 체험은 누구나 들어올 수 있으므로 계정의 아이디·연락처를 비워 보낸다
+            if (!empty(JwtHelper::getPayloadFromRequest(request())?->demo)) {
+                $profile->id    = '';
+                $profile->email = '';
+                $profile->phone = '';
+            }
+
             return ApiResponse::success($profile);
         } catch (\Exception $e) {
             LogHelper::logWrite("[ProfileService] getMyProfile error: " . $e->getMessage(), "profile");

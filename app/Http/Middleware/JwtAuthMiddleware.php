@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Constants\DemoAccessPolicy;
 use App\Helpers\ApiResponse;
 use App\Helpers\JwtHelper;
 use Closure;
@@ -28,8 +29,14 @@ class JwtAuthMiddleware
             return ApiResponse::fail('TOKEN_INVALID', '인증이 필요합니다.', 401);
         }
 
-        if (JwtHelper::getAdminNoFromRequest($request) === null) {
+        $payload = JwtHelper::getPayloadFromRequest($request);
+        if ($payload === null) {
             return ApiResponse::fail('TOKEN_INVALID', '인증이 필요합니다.', 401);
+        }
+
+        // 데모 체험 로그인은 보기 전용 — 허용 목록에 없는 요청은 전부 차단
+        if (!empty($payload->demo) && !DemoAccessPolicy::allows($request->path())) {
+            return ApiResponse::fail('DEMO_READ_ONLY', '데모 체험에서는 저장·변경할 수 없고, 일부 개인정보 화면은 볼 수 없습니다.', 403);
         }
 
         return $next($request);
