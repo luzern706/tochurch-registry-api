@@ -29,6 +29,7 @@ use App\Http\Controllers\Api\OfferingController;
 use App\Http\Controllers\Api\OnboardingController;
 use App\Http\Controllers\Api\OrganizationController;
 use App\Http\Controllers\Api\PermissionController;
+use App\Http\Controllers\Api\PageSettingController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\PrayerController;
 use App\Http\Controllers\Api\ProfileController;
@@ -210,6 +211,12 @@ Route::prefix('v4/intro')->middleware(['jwt.auth', 'permission:WEBSITE'])->group
     Route::post('/updatePastor',      [IntroController::class, 'updatePastor']);
     Route::post('/uploadPastorPhoto', [IntroController::class, 'uploadPastorPhoto']);
     Route::post('/deletePastorPhoto', [IntroController::class, 'deletePastorPhoto']);
+});
+
+// 관리 > 교회 페이지 「페이지 공개 설정」 (gh_church_page_setting 공유 테이블 — 외부 검색엔진 노출 포함, WEBSITE 권한)
+Route::prefix('v4/pageSetting')->middleware(['jwt.auth', 'permission:WEBSITE'])->group(function () {
+    Route::post('/get',    [PageSettingController::class, 'get']);
+    Route::post('/update', [PageSettingController::class, 'update']);
 });
 
 // 관리 > 교회 페이지 "소식·공지" (공개 홈페이지 콘텐츠 — 공유 게시판 gh_new_board_content 재사용, WEBSITE 권한)
