@@ -19,6 +19,7 @@ class AdminSignInRequest extends FormRequest
         return [
             'login_id' => ['required', 'string', 'max:100'],
             'password' => ['required', 'string', 'max:255'],
+            'remember' => ['nullable', 'boolean'],
         ];
     }
 

@@ -39,7 +39,8 @@ class JwtHelper
         string $adminRole  = 'admin',
         string $name       = '',
         string $churchName = '',
-        bool   $demo       = false
+        bool   $demo       = false,
+        ?int   $ttl        = null
     ): string {
         self::initialize();
 
@@ -49,7 +50,7 @@ class JwtHelper
             'adminRole' => $adminRole,
             'name'      => $name,
             'iat'       => time(),
-            'ttl'       => self::$ttl,
+            'ttl'       => $ttl ?? self::$ttl,
         ];
         if ($demo) {
             $claims['demo'] = true;

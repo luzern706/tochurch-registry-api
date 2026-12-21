@@ -23,7 +23,7 @@ class ExpenseRequest extends FormRequest
             'getDetail'        => $this->keyRules(),
             'register'         => $this->registerRules(),
             'update'           => $this->updateRules(),
-            'delete'           => $this->keyRules(),
+            'delete'           => $this->deleteRules(),
             'getCategoryStats' => $this->categoryStatsRules(),
             'getReceiptStats'  => $this->listRules(),
             'uploadReceipt'    => $this->uploadReceiptRules(),
@@ -43,6 +43,7 @@ class ExpenseRequest extends FormRequest
             'method'       => '결제 수단',
             'ledger'       => '출금 원장',
             'file'         => '증빙 파일',
+            'reason'       => '삭제 사유',
         ];
     }
 
@@ -79,6 +80,13 @@ class ExpenseRequest extends FormRequest
         return [
             'expense_id' => ['required', 'integer', 'min:1'],
         ];
+    }
+
+    private function deleteRules(): array
+    {
+        return array_merge($this->keyRules(), [
+            'reason' => ['required', 'string', 'max:200'],
+        ]);
     }
 
     private function registerRules(): array

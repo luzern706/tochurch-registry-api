@@ -65,7 +65,7 @@ class ExpenseController extends Controller
             return ApiResponse::fail('TOKEN_INVALID', '인증이 필요합니다.', 401);
         }
         $validated = $request->validated();
-        return $this->expenseService->deleteExpense($authMemberId, (int) $validated['expense_id']);
+        return $this->expenseService->deleteExpense($authMemberId, (int) $validated['expense_id'], $validated['reason']);
     }
 
     public function getCategoryStats(ExpenseRequest $request): JsonResponse

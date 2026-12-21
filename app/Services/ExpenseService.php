@@ -142,7 +142,7 @@ class ExpenseService
         }
     }
 
-    public function deleteExpense(int $authMemberId, int $expenseId): JsonResponse
+    public function deleteExpense(int $authMemberId, int $expenseId, string $reason): JsonResponse
     {
         try {
             $churchId = JwtHelper::getChurchIdFromRequest();
@@ -157,14 +157,16 @@ class ExpenseService
 
             $this->expenseRepository->deleteExpense($expenseId);
 
+            // 기록은 지워지므로 삭제 전 값 전체와 사유를 감사 로그에 남긴다
+            $ledger = $expense->ledger ?: '원장 없음';
             AuditLogHelper::logDelete(
                 memberId:    $authMemberId,
                 churchId:    $churchId,
                 menuCode:    AuditMenuCode::EXPENSE,
-                summary:     "지출 삭제(hard): expense#{$expenseId} ({$expense->category} {$expense->amount}원)",
+                summary:     mb_substr("지출 삭제: {$expense->expense_date} {$expense->category} " . number_format((int) $expense->amount) . "원 ({$ledger}) 사유: {$reason}", 0, 500),
                 targetId:    (string) $expenseId,
                 targetLabel: $expense->category,
-                deleted:     ['category' => $expense->category, 'amount' => (int) $expense->amount, 'expense_date' => $expense->expense_date],
+                deleted:     array_merge((array) $expense, ['reason' => $reason]),
             );
 
             return ApiResponse::success(['expense_id' => $expenseId]);

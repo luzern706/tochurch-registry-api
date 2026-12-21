@@ -48,6 +48,7 @@
 |---|---|---|---|
 | `login_id` | string(100) | Y | 관리자 아이디 |
 | `password` | string(255) | Y | 비밀번호 |
+| `remember` | boolean | N | 「로그인 상태 유지」. 켜면 토큰 만료 `jwt.remember_ttl`(기본 7일), 끄면 `jwt.session_ttl`(기본 70분) |
 
 **Response (성공)**
 
@@ -70,6 +71,23 @@
 |---|---|---|
 | 아이디/비밀번호 불일치 또는 비활성·삭제 계정 | `INVALID_CREDENTIALS` | 401 |
 | 필수 파라미터 누락 | `VALIDATION_FAILED` | 400 |
+
+---
+
+### POST /v4/auth/refresh
+
+로그인 연장. 「로그인 상태 유지」를 끈 화면이 사용 중일 때 5분 간격으로 호출해 `jwt.session_ttl` 짜리 새 토큰을 받는다.
+화면은 60분 동안 사용이 없으면(1분 전 안내) 스스로 로그아웃한다.
+
+- **인증 필요**: 예 (데모 체험 토큰은 `DEMO_READ_ONLY` 403)
+
+**Request** 없음
+
+**Response (성공)** `data.token` — 새 토큰
+
+| 상황 | code | HTTP |
+|---|---|---|
+| 토큰 만료·무효 또는 그 사이 계정이 중지됨 | `TOKEN_INVALID` | 401 |
 
 ---
 
@@ -2401,6 +2419,7 @@
 | 파라미터 | 타입 | 필수 | 설명 |
 |---|---|---|---|
 | `offering_id` | integer | Y | 헌금 ID |
+| `reason` | string(200) | Y | 삭제 사유. 삭제 전 값과 함께 활동 로그에 남는다 |
 
 **Response (성공)**
 
@@ -2414,6 +2433,23 @@
   }
 }
 ```
+
+---
+
+### POST /v4/expense/delete
+
+지출 기록 삭제 (하드 삭제).
+
+- **인증 필요**: 예
+
+**Request**
+
+| 파라미터 | 타입 | 필수 | 설명 |
+|---|---|---|---|
+| `expense_id` | integer | Y | 지출 ID |
+| `reason` | string(200) | Y | 삭제 사유. 삭제 전 값과 함께 활동 로그에 남는다 |
+
+**Response (성공)** `data.expense_id`
 
 ---
 

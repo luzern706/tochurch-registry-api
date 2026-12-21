@@ -70,6 +70,7 @@ Route::prefix('v4/auth')->group(function () {
 
 Route::prefix('v4/auth')->middleware('jwt.auth')->group(function () {
     Route::post('/signOut', [AuthController::class, 'signOut']);
+    Route::post('/refresh', [AuthController::class, 'refresh']);
 });
 
 // 내정보 (로그인한 관리자 본인 — jwt.auth만, super.auth 불필요)

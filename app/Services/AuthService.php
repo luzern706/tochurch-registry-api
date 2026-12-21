@@ -49,7 +49,10 @@ class AuthService
             $adminNo    = (int) $admin->admin_no;
             $adminRole  = $admin->admin_type ?? 'admin';
             $churchName = $this->authRepository->getChurchName($churchId) ?? '';
-            $token      = JwtHelper::createToken($adminNo, $churchId, $adminRole, $admin->name ?? '', $churchName);
+            $ttl        = empty($credentials['remember'])
+                ? (int) config('jwt.session_ttl', 4200)
+                : (int) config('jwt.remember_ttl', 604800);
+            $token      = JwtHelper::createToken($adminNo, $churchId, $adminRole, $admin->name ?? '', $churchName, false, $ttl);
 
             $this->authRepository->updateLastLoginAt($adminNo);
 
@@ -69,6 +72,36 @@ class AuthService
         } catch (\Exception $e) {
             LogHelper::logWrite("[AuthService] adminSignIn error: " . $e->getMessage(), "auth");
             return ApiResponse::fail('INTERNAL_ERROR', '로그인 중 오류가 발생했습니다.', 500);
+        }
+    }
+
+    /**
+     * 로그인 연장 — 「로그인 상태 유지」를 끈 화면이 사용 중일 때 부른다.
+     * 그 사이 계정이 중지됐으면 연장하지 않는다.
+     */
+    public function refreshSession(int $adminNo): JsonResponse
+    {
+        try {
+            $admin = $this->authRepository->findAdminByAdminNo($adminNo);
+            if ($admin === null || $admin->status !== 'ALIVE') {
+                return ApiResponse::fail('TOKEN_INVALID', '인증이 필요합니다.', 401);
+            }
+
+            $churchId = (int) $admin->church_no;
+            $token    = JwtHelper::createToken(
+                $adminNo,
+                $churchId,
+                $admin->admin_type ?? 'admin',
+                $admin->name ?? '',
+                $this->authRepository->getChurchName($churchId) ?? '',
+                false,
+                (int) config('jwt.session_ttl', 4200)
+            );
+
+            return ApiResponse::success(['token' => $token]);
+        } catch (\Exception $e) {
+            LogHelper::logWrite("[AuthService] refreshSession error: " . $e->getMessage(), "auth");
+            return ApiResponse::fail('INTERNAL_ERROR', '로그인 연장 중 오류가 발생했습니다.', 500);
         }
     }
 

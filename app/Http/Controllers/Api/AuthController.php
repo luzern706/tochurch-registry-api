@@ -51,6 +51,17 @@ class AuthController extends Controller
         return $this->authService->requestPasswordReset($request->validated()['email']);
     }
 
+    /** 로그인 연장 (사용 중인 화면에서 호출) */
+    public function refresh(Request $request): JsonResponse
+    {
+        $adminNo = JwtHelper::getAdminNoFromRequest($request);
+        if ($adminNo === null) {
+            return ApiResponse::fail('TOKEN_INVALID', '인증이 필요합니다.', 401);
+        }
+
+        return $this->authService->refreshSession($adminNo);
+    }
+
     public function signOut(Request $request): JsonResponse
     {
         $adminNo = JwtHelper::getAdminNoFromRequest($request);
