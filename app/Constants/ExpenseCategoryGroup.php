@@ -34,6 +34,16 @@ class ExpenseCategoryGroup
         '상화비'     => '상회비',
     ];
 
+    /**
+     * 항목별 합계 행의 대분류 — 재정 설정에서 정한 값이 있으면 그것, 없으면 이름으로 찾는다.
+     *
+     * @param array{category:string, budget_group?:string|null} $row
+     */
+    public static function groupOfRow(array $row): ?string
+    {
+        return $row['budget_group'] ?? self::groupOf($row['category']);
+    }
+
     public static function groupOf(string $category): ?string
     {
         $category = self::RENAMED[$category] ?? $category;

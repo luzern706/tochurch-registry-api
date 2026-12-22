@@ -40,6 +40,7 @@ class DemoAccessPolicy
         'financeReport' => ['getMonthly', 'getAnnual'],
         'financeSetting' => ['getSettings'],
         'financeAccount' => ['getList', 'getActiveList'],
+        'financeCategory' => ['getList', 'getOptions'],
         'message'       => ['getList', 'getDetail', 'template/getList', 'template/getActiveList', 'template/getDetail', 'push/getFilterOptions', 'push/getTargetSummary', 'push/getDetail'],
         'code'          => ['getOptions', 'getCodes'],
         'setting'       => ['getSettings'],

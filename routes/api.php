@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\EducationController;
 use App\Http\Controllers\Api\ExpenseController;
 use App\Http\Controllers\Api\FamilyController;
 use App\Http\Controllers\Api\FinanceAccountController;
+use App\Http\Controllers\Api\FinanceCategoryController;
 use App\Http\Controllers\Api\FinanceReportController;
 use App\Http\Controllers\Api\FinanceSettingController;
 use App\Http\Controllers\Api\IntroController;
@@ -408,6 +409,16 @@ Route::prefix('v4/financeAccount')->middleware(['jwt.auth', 'permission:FINANCE_
 // 헌금·지출 입력 화면의 원장 드롭다운 — OFFERING/EXPENSE 권한자도 조회 가능해야 하므로 jwt.auth만 요구
 Route::prefix('v4/financeAccount')->middleware(['jwt.auth'])->group(function () {
     Route::post('/getActiveList', [FinanceAccountController::class, 'getActiveList']);
+});
+
+// 헌금·지출 항목 (재정 설정) — 관리는 FINANCE_SETTING 권한자, 선택 목록은 계좌와 같이 jwt.auth 만
+Route::prefix('v4/financeCategory')->middleware(['jwt.auth', 'permission:FINANCE_SETTING'])->group(function () {
+    Route::post('/getList',  [FinanceCategoryController::class, 'getList'])->middleware('audit.view:FINANCE_SETTING,헌금·지출 항목 조회');
+    Route::post('/register', [FinanceCategoryController::class, 'register']);
+    Route::post('/update',   [FinanceCategoryController::class, 'update']);
+});
+Route::prefix('v4/financeCategory')->middleware(['jwt.auth'])->group(function () {
+    Route::post('/getOptions', [FinanceCategoryController::class, 'getOptions']);
 });
 
 // 메시지 발송 (실제 SMS/Push/Email 게이트웨이 연동 미구현)

@@ -183,7 +183,7 @@ class FinanceReportService
     {
         $result = array_fill_keys(ExpenseCategoryGroup::ORDER, 0);
         foreach ($categoryTotals as $row) {
-            $group = ExpenseCategoryGroup::groupOf($row['category']);
+            $group = ExpenseCategoryGroup::groupOfRow($row);
             if ($group !== null) {
                 $result[$group] += $row['total_amount'];
             }

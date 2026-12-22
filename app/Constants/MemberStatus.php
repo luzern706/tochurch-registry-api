@@ -32,6 +32,12 @@ class MemberStatus
         ];
     }
 
+    /** 재적에서 빠지는 상태 — 출석률의 분모(재적)는 이 상태를 뺀 교인 */
+    public static function offRoll(): array
+    {
+        return [self::TRANSFERRED, self::REMOVED, self::DECEASED];
+    }
+
     public static function all(): array
     {
         return array_keys(self::labels());

@@ -14,19 +14,22 @@ use Illuminate\Http\JsonResponse;
 class OfferingService
 {
     private const FILLABLE = [
-        'member_id', 'offer_date', 'category', 'amount',
+        'member_id', 'offer_date', 'category', 'category_id', 'amount',
         'method', 'ledger',
     ];
 
     protected OfferingRepository $offeringRepository;
     protected MemberRepository $memberRepository;
+    protected FinanceCategoryService $categoryService;
 
     public function __construct(
         OfferingRepository $offeringRepository,
-        MemberRepository $memberRepository
+        MemberRepository $memberRepository,
+        FinanceCategoryService $categoryService
     ) {
         $this->offeringRepository = $offeringRepository;
         $this->memberRepository   = $memberRepository;
+        $this->categoryService    = $categoryService;
     }
 
     // TODO(권한): 헌금은 민감 정보. 추후 재무팀/담당자 권한 도입 시 조회/수정/삭제 제한 강화.
@@ -83,6 +86,11 @@ class OfferingService
             }
 
             $data = array_intersect_key($input, array_flip(self::FILLABLE));
+            $category = $this->categoryService->resolve($churchId, 'offering', isset($input['category_id']) ? (int) $input['category_id'] : null, $input['category'] ?? null);
+            if ($category === null) {
+                return ApiResponse::fail('VALIDATION_FAILED', '재정 설정에 등록된 항목을 선택해 주세요.', 400);
+            }
+            $data = array_merge($data, $category);
             $data['church_id']   = $churchId;
             $data['recorded_by'] = $authMemberId;
 
@@ -126,6 +134,14 @@ class OfferingService
             }
 
             $data = array_intersect_key($input, array_flip(self::FILLABLE));
+
+            if (isset($data['category_id']) || isset($data['category'])) {
+                $category = $this->categoryService->resolve($churchId, 'offering', isset($data['category_id']) ? (int) $data['category_id'] : null, $data['category'] ?? null, $offering->category_id !== null ? (int) $offering->category_id : null);
+                if ($category === null) {
+                    return ApiResponse::fail('VALIDATION_FAILED', '재정 설정에 등록된 항목을 선택해 주세요.', 400);
+                }
+                $data = array_merge($data, $category);
+            }
             if (!empty($data)) {
                 $this->offeringRepository->updateOffering($offeringId, $data);
             }

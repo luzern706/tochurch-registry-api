@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\Constants\MemberStatus;
 use Illuminate\Support\Facades\DB;
 
 class ReportRepository
@@ -147,53 +148,95 @@ class ReportRepository
         return $query->groupBy('ar.status')->get()->toArray();
     }
 
-    public function getAttendanceTrendDaily(int $churchId, ?int $serviceId, string $fromDate, string $toDate, ?int $organizationId): array
+    /** 재적 인원 — 조직을 주면 그 조직들에 속한 재적 교인 (중복 소속은 한 번) */
+    public function countEnrolled(int $churchId, ?array $organizationIds = null): int
     {
-        $query = DB::table('reg_attendance_records as ar')
-            ->select(
-                'ar.attend_date',
-                DB::raw("SUM(CASE WHEN ar.status='present' THEN 1 ELSE 0 END) as present_count"),
-                DB::raw("SUM(CASE WHEN ar.status='absent' THEN 1 ELSE 0 END) as absent_count"),
-                DB::raw('COUNT(*) as total_count')
-            )
-            ->where('ar.church_id', $churchId)
-            ->whereBetween('ar.attend_date', [$fromDate, $toDate]);
+        $query = DB::table('reg_members as m')
+            ->where('m.church_id', $churchId)
+            ->where('m.is_deleted', 0)
+            ->whereNotIn('m.status', MemberStatus::offRoll());
 
-        if ($serviceId !== null) {
-            $query->where('ar.service_id', $serviceId);
-        }
-        if ($organizationId !== null) {
-            $query->join('reg_member_organizations as mo', function ($join) use ($organizationId) {
-                $join->on('mo.member_id', '=', 'ar.member_id')
-                     ->where('mo.organization_id', '=', $organizationId);
-            });
+        if ($organizationIds !== null) {
+            $this->whereInOrganizations($query, 'm.id', $organizationIds);
         }
 
-        return $query->groupBy('ar.attend_date')
-            ->orderBy('ar.attend_date', 'asc')
-            ->get()
-            ->toArray();
+        return $query->count();
     }
 
-    public function getStatsByService(int $churchId, string $fromDate, string $toDate): array
+    /**
+     * 날짜별(또는 주별) 출석 인원 — 재적 교인만, 같은 사람은 한 번만 센다.
+     * 그 기간에 한 번이라도 출석이면 출석, 결석 체크만 있으면 결석.
+     *
+     * @param  'date'|'week'  $bucket  week 는 월요일 날짜로 묶는다
+     * @return array<int, object{attend_date:string, present_count:int, absent_count:int, total_count:int}>
+     */
+    public function getAttendanceByPeriod(int $churchId, ?int $serviceId, string $fromDate, string $toDate, ?array $organizationIds = null, string $bucket = 'date', bool $sundayOnly = false): array
     {
-        return DB::select("
-            SELECT
-                s.timetable_no AS service_id,
-                s.name AS service_name,
-                COALESCE(SUM(CASE WHEN ar.status = 'present' THEN 1 ELSE 0 END), 0) AS present_count,
-                COALESCE(SUM(CASE WHEN ar.status = 'absent'  THEN 1 ELSE 0 END), 0) AS absent_count,
-                COUNT(DISTINCT ar.attend_date) AS date_count
-            FROM gh_church_timetable AS s
-            LEFT JOIN reg_attendance_records AS ar
-                ON ar.service_id  = s.timetable_no
-               AND ar.church_id   = ?
-               AND ar.attend_date BETWEEN ? AND ?
-            WHERE s.church_no = ?
-              AND s.is_active  = 1
-            GROUP BY s.timetable_no, s.name
-            ORDER BY s.sort_order, s.timetable_no
-        ", [$churchId, $fromDate, $toDate, $churchId]);
+        $period = $bucket === 'week'
+            ? 'DATE_SUB(ar.attend_date, INTERVAL WEEKDAY(ar.attend_date) DAY)'
+            : 'ar.attend_date';
+
+        $perMember = DB::table('reg_attendance_records as ar')
+            ->join('reg_members as m', 'm.id', '=', 'ar.member_id')
+            ->where('ar.church_id', $churchId)
+            ->where('m.is_deleted', 0)
+            ->whereNotIn('m.status', MemberStatus::offRoll())
+            ->whereBetween('ar.attend_date', [$fromDate, $toDate])
+            ->whereIn('ar.status', ['present', 'absent'])
+            ->selectRaw("$period as period, ar.member_id, MAX(ar.status = 'present') as was_present")
+            ->groupBy('period', 'ar.member_id');
+
+        if ($serviceId !== null) {
+            $perMember->where('ar.service_id', $serviceId);
+        }
+        if ($sundayOnly) {
+            $perMember->whereRaw('DAYOFWEEK(ar.attend_date) = 1');
+        }
+        if ($organizationIds !== null) {
+            $this->whereInOrganizations($perMember, 'ar.member_id', $organizationIds);
+        }
+
+        return DB::query()->fromSub($perMember, 't')
+            ->selectRaw('period as attend_date, SUM(was_present) as present_count, SUM(1 - was_present) as absent_count, COUNT(*) as total_count')
+            ->groupBy('period')
+            ->orderBy('period')
+            ->get()
+            ->map(function ($row) {
+                $row->present_count = (int) $row->present_count;
+                $row->absent_count  = (int) $row->absent_count;
+                $row->total_count   = (int) $row->total_count;
+                return $row;
+            })
+            ->all();
+    }
+
+    private function whereInOrganizations($query, string $memberColumn, array $organizationIds): void
+    {
+        $query->whereExists(function ($q) use ($memberColumn, $organizationIds) {
+            $q->from('reg_member_organizations as mo')
+              ->whereColumn('mo.member_id', $memberColumn)
+              ->whereIn('mo.organization_id', $organizationIds);
+        });
+    }
+
+    /** 조직 목록 (하위 조직 합산용) */
+    public function getOrganizations(int $churchId): array
+    {
+        return DB::table('reg_organizations')
+            ->where('church_id', $churchId)
+            ->get(['id', 'name', 'parent_id'])
+            ->all();
+    }
+
+    public function getActiveServices(int $churchId): array
+    {
+        return DB::table('gh_church_timetable')
+            ->where('church_no', $churchId)
+            ->where('is_active', 1)
+            ->orderBy('sort_order')
+            ->orderBy('timetable_no')
+            ->get(['timetable_no as id', 'name', 'category', 'day_of_week'])
+            ->all();
     }
 
     public function getMemberRateDistribution(int $churchId, string $fromDate, string $toDate): array
@@ -222,59 +265,10 @@ class ReportRepository
                     GROUP BY member_id
                 ) AS ar ON ar.member_id = m.id
                 WHERE m.church_id = ? AND m.is_deleted = 0
+                  AND m.status NOT IN ('" . implode("','", MemberStatus::offRoll()) . "')
             ) AS t
             GROUP BY bucket
         ", [$churchId, $fromDate, $toDate, $churchId]);
-    }
-
-    public function getAttendanceStatsByOrg(int $churchId, ?int $serviceId, string $fromDate, string $toDate, ?int $organizationId = null): array
-    {
-        $serviceFilter    = $serviceId !== null ? 'AND ar_sub.service_id = ?' : '';
-        $orgFilter        = $organizationId !== null ? 'AND (o.id = ? OR o.parent_id = ?)' : '';
-
-        $sql = "
-            SELECT
-                o.id          AS org_id,
-                o.name        AS org_name,
-                po.name       AS parent_name,
-                COALESCE(SUM(ar.present_count), 0)  AS present_count,
-                COALESCE(SUM(ar.absent_count),  0)  AS absent_count,
-                COUNT(DISTINCT m.id)                 AS member_count,
-                COALESCE(MAX(ar.date_count),    0)  AS date_count
-            FROM reg_organizations AS o
-            LEFT JOIN reg_organizations AS po ON po.id = o.parent_id
-            LEFT JOIN reg_member_organizations AS mo ON mo.organization_id = o.id
-            LEFT JOIN reg_members AS m
-                ON m.id = mo.member_id
-                AND m.church_id = ?
-                AND m.is_deleted = 0
-            LEFT JOIN (
-                SELECT
-                    member_id,
-                    SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) AS present_count,
-                    SUM(CASE WHEN status = 'absent'  THEN 1 ELSE 0 END) AS absent_count,
-                    COUNT(DISTINCT attend_date) AS date_count
-                FROM reg_attendance_records AS ar_sub
-                WHERE ar_sub.church_id = ?
-                  AND ar_sub.attend_date BETWEEN ? AND ?
-                  {$serviceFilter}
-                GROUP BY member_id
-            ) AS ar ON ar.member_id = m.id
-            WHERE o.church_id = ?
-            {$orgFilter}
-            GROUP BY o.id, o.name, po.name
-            ORDER BY COALESCE(po.name, o.name), o.name
-        ";
-
-        $bindings = [$churchId, $churchId, $fromDate, $toDate];
-        if ($serviceId !== null)    $bindings[] = $serviceId;
-        $bindings[] = $churchId;
-        if ($organizationId !== null) {
-            $bindings[] = $organizationId;
-            $bindings[] = $organizationId;
-        }
-
-        return DB::select($sql, $bindings);
     }
 
     // ─────────────── 헌금 통계 ───────────────

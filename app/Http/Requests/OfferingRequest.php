@@ -46,6 +46,7 @@ class OfferingRequest extends FormRequest
     {
         return [
             'required'       => ':attribute 값을 입력해주세요.',
+            'required_without' => ':attribute 값을 선택해주세요.',
             'integer'        => ':attribute 은(는) 정수여야 합니다.',
             'numeric'        => ':attribute 은(는) 숫자여야 합니다.',
             'date'           => ':attribute 은(는) 날짜 형식이어야 합니다.',
@@ -93,7 +94,8 @@ class OfferingRequest extends FormRequest
         return [
             'member_id'  => ['nullable', 'integer', 'min:1'],
             'offer_date' => ['required', 'date'],
-            'category'   => ['required', 'string', 'max:50'],
+            'category'   => ['required_without:category_id', 'nullable', 'string', 'max:50'],
+            'category_id' => ['nullable', 'integer', 'min:1'],
             'amount'     => ['required', 'integer', 'min:1'],
             'method'     => ['nullable', 'in:' . implode(',', self::METHODS)],
             'ledger'     => ['nullable', 'string', 'max:100'],
@@ -107,6 +109,7 @@ class OfferingRequest extends FormRequest
             'member_id'   => ['sometimes', 'nullable', 'integer', 'min:1'],
             'offer_date'  => ['sometimes', 'date'],
             'category'    => ['sometimes', 'string', 'max:50'],
+            'category_id' => ['sometimes', 'integer', 'min:1'],
             'amount'      => ['sometimes', 'integer', 'min:1'],
             'method'      => ['sometimes', 'in:' . implode(',', self::METHODS)],
             'ledger'      => ['sometimes', 'nullable', 'string', 'max:100'],

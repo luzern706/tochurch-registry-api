@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests;
 
-use App\Constants\MemberStatus;
 use App\Helpers\ApiResponse;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -73,7 +72,7 @@ class MemberRequest extends FormRequest
         return [
             'keyword'     => ['nullable', 'string', 'max:100'],
             'search_type' => ['nullable', 'in:name,phone,email'],
-            'status'      => ['nullable', 'in:' . implode(',', MemberStatus::all())],
+            'status'      => ['nullable', 'string', 'max:50'],
             'sort_by'     => ['nullable', 'in:created_at,name,birth_date,registered_at'],
             'member_type' => ['nullable', 'string', 'max:30'],
             'position'    => ['nullable', 'string', 'max:30'],
@@ -106,7 +105,7 @@ class MemberRequest extends FormRequest
             'address_main'   => ['nullable', 'string', 'max:200'],
             'address_detail' => ['nullable', 'string', 'max:100'],
             'profile_image'  => ['nullable', 'string', 'max:500'],
-            'status'         => ['nullable', 'in:' . implode(',', MemberStatus::registerable())],
+            'status'         => ['nullable', 'string', 'max:50'],
             'memo'           => ['nullable', 'string'],
             'churchero_user_id' => ['nullable', 'integer', 'min:1'],
 
@@ -144,9 +143,6 @@ class MemberRequest extends FormRequest
         unset($rules['organization_id'], $rules['household_head_member_id']);
         // 동시 수정 검사용 — 상세 조회 때 받은 값
         $rules['base_revision'] = ['nullable', 'string', 'size:32'];
-        // 수정은 이전·제적·소천까지 전체 상태 변경 허용
-        $rules['status'] = ['nullable', 'in:' . implode(',', MemberStatus::all())];
-
         return array_merge(
             ['member_id' => ['required', 'integer', 'min:1']],
             array_map(fn ($r) => $this->makeOptional($r), $rules)

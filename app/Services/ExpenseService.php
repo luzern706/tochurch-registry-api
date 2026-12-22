@@ -16,15 +16,18 @@ use Illuminate\Http\UploadedFile;
 class ExpenseService
 {
     private const FILLABLE = [
-        'expense_date', 'category', 'amount', 'purpose', 'vendor',
+        'expense_date', 'category', 'category_id', 'amount', 'purpose', 'vendor',
         'method', 'ledger', 'note', 'receipt_files',
     ];
 
     protected ExpenseRepository $expenseRepository;
 
-    public function __construct(ExpenseRepository $expenseRepository)
+    protected FinanceCategoryService $categoryService;
+
+    public function __construct(ExpenseRepository $expenseRepository, FinanceCategoryService $categoryService)
     {
         $this->expenseRepository = $expenseRepository;
+        $this->categoryService   = $categoryService;
     }
 
     // TODO(권한): 지출도 헌금과 동일하게 민감 정보. 추후 재무팀/담당자 권한 도입 시 강화.
@@ -77,6 +80,11 @@ class ExpenseService
             if (array_key_exists('receipt_files', $data)) {
                 $data['receipt_files'] = $data['receipt_files'] ? json_encode($data['receipt_files'], JSON_UNESCAPED_UNICODE) : null;
             }
+            $category = $this->categoryService->resolve($churchId, 'expense', isset($input['category_id']) ? (int) $input['category_id'] : null, $input['category'] ?? null);
+            if ($category === null) {
+                return ApiResponse::fail('VALIDATION_FAILED', '재정 설정에 등록된 항목을 선택해 주세요.', 400);
+            }
+            $data = array_merge($data, $category);
             $data['church_id']   = $churchId;
             $data['recorded_by'] = $authMemberId;
 
@@ -115,6 +123,14 @@ class ExpenseService
             $data = array_intersect_key($input, array_flip(self::FILLABLE));
             if (array_key_exists('receipt_files', $data)) {
                 $data['receipt_files'] = $data['receipt_files'] ? json_encode($data['receipt_files'], JSON_UNESCAPED_UNICODE) : null;
+            }
+
+            if (isset($data['category_id']) || isset($data['category'])) {
+                $category = $this->categoryService->resolve($churchId, 'expense', isset($data['category_id']) ? (int) $data['category_id'] : null, $data['category'] ?? null, $expense->category_id !== null ? (int) $expense->category_id : null);
+                if ($category === null) {
+                    return ApiResponse::fail('VALIDATION_FAILED', '재정 설정에 등록된 항목을 선택해 주세요.', 400);
+                }
+                $data = array_merge($data, $category);
             }
             if (!empty($data)) {
                 $this->expenseRepository->updateExpense($expenseId, $data);

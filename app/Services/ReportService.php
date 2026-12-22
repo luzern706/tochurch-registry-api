@@ -7,6 +7,7 @@ use App\Helpers\ApiResponse;
 use App\Helpers\JwtHelper;
 use App\Helpers\LogHelper;
 use App\Repositories\BudgetRepository;
+use App\Repositories\CodeRepository;
 use App\Repositories\ExpenseRepository;
 use App\Repositories\MemberRepository;
 use App\Repositories\ReportRepository;
@@ -18,17 +19,20 @@ class ReportService
     protected MemberRepository $memberRepository;
     protected ExpenseRepository $expenseRepository;
     protected BudgetRepository $budgetRepository;
+    protected CodeRepository $codeRepository;
 
     public function __construct(
         ReportRepository $reportRepository,
         MemberRepository $memberRepository,
         ExpenseRepository $expenseRepository,
-        BudgetRepository $budgetRepository
+        BudgetRepository $budgetRepository,
+        CodeRepository $codeRepository
     ) {
         $this->reportRepository  = $reportRepository;
         $this->memberRepository  = $memberRepository;
         $this->expenseRepository = $expenseRepository;
         $this->budgetRepository  = $budgetRepository;
+        $this->codeRepository    = $codeRepository;
     }
 
     // TODO(권한): 통계 (특히 헌금) 는 추후 재무팀/관리자 권한 도입 시 접근 제한 강화.
@@ -50,6 +54,7 @@ class ReportService
                 'by_attendance_grade'    => $this->reportRepository->getMembersByAttendanceGrade($churchId),
                 'by_status'              => $this->reportRepository->getMembersByStatus($churchId),
                 'by_member_type'         => $this->reportRepository->getMembersByMemberType($churchId),
+                'newcomer_member_type'   => $this->codeRepository->getNewcomerMemberType($churchId),
                 'recent_7d'              => $this->reportRepository->countRecentMembers($churchId, now()->subDays(7)->toDateString()),
                 'recent_30d'             => $this->reportRepository->countRecentMembers($churchId, now()->subDays(30)->toDateString()),
             ]);
@@ -73,20 +78,11 @@ class ReportService
             $organizationId = isset($input['organization_id']) ? (int) $input['organization_id'] : null;
 
             $byStatus = $this->reportRepository->getAttendanceCountByStatus($churchId, $serviceId, $fromDate, $toDate, $organizationId);
-            $trend    = $this->reportRepository->getAttendanceTrendDaily($churchId, $serviceId, $fromDate, $toDate, $organizationId);
-
-            // 출석률 계산 (present / (present + absent))
-            $present = 0;
-            $absent  = 0;
-            foreach ($byStatus as $row) {
-                if ($row->status === 'present') {
-                    $present = (int) $row->count;
-                } elseif ($row->status === 'absent') {
-                    $absent = (int) $row->count;
-                }
-            }
-            $checked = $present + $absent;
-            $rate    = $checked > 0 ? round($present / $checked * 100, 2) : null;
+            $orgIds   = $organizationId !== null
+                ? $this->withSubOrganizations($this->reportRepository->getOrganizations($churchId), $organizationId)
+                : null;
+            $enrolled = $this->reportRepository->countEnrolled($churchId, $orgIds);
+            $trend    = $this->reportRepository->getAttendanceByPeriod($churchId, $serviceId, $fromDate, $toDate, $orgIds);
 
             return ApiResponse::success([
                 'from_date'        => $fromDate,
@@ -94,11 +90,10 @@ class ReportService
                 'service_id'       => $serviceId,
                 'organization_id'  => $organizationId,
                 'by_status'        => $byStatus,
-                'attendance_rate'  => $rate,
-                'present_count'    => $present,
-                'absent_count'     => $absent,
                 'daily_trend'      => $trend,
-            ]);
+                'weekly_trend'     => $this->reportRepository->getAttendanceByPeriod($churchId, $serviceId, $fromDate, $toDate, $orgIds, 'week'),
+                'sunday'           => $this->sundaySummary($churchId, $fromDate, $toDate, $orgIds),
+            ] + $this->summarizeAttendance($trend, $enrolled));
         } catch (\Exception $e) {
             LogHelper::logWrite("[ReportService] getAttendanceStats error: " . $e->getMessage(), "report");
             return ApiResponse::fail('INTERNAL_ERROR', '출석 통계 조회 중 오류가 발생했습니다.', 500);
@@ -111,22 +106,24 @@ class ReportService
             $churchId = JwtHelper::getChurchIdFromRequest();
             if ($churchId === null) return ApiResponse::fail('TOKEN_INVALID', '인증이 필요합니다.', 401);
 
-            $rows = $this->reportRepository->getStatsByService($churchId, $input['from_date'], $input['to_date']);
-
-            $list = array_map(function ($row) {
-                $checked  = (int)$row->present_count + (int)$row->absent_count;
-                $rate     = $checked > 0 ? round((int)$row->present_count / $checked * 100, 1) : null;
-                $avgPresent = (int)$row->date_count > 0
-                    ? round((int)$row->present_count / (int)$row->date_count, 1) : null;
-                return [
-                    'service_id'   => $row->service_id,
-                    'service_name' => $row->service_name,
-                    'avg_present'  => $avgPresent,
-                    'rate'         => $rate,
+            $enrolled = $this->reportRepository->countEnrolled($churchId);
+            $list     = [];
+            foreach ($this->reportRepository->getActiveServices($churchId) as $service) {
+                $summary = $this->summarizeAttendance(
+                    $this->reportRepository->getAttendanceByPeriod($churchId, (int) $service->id, $input['from_date'], $input['to_date']),
+                    $enrolled
+                );
+                $list[] = [
+                    'service_id'   => $service->id,
+                    'service_name' => $service->name,
+                    'avg_present'  => $summary['avg_present'],
+                    'rate'         => $summary['attendance_rate'] !== null ? round($summary['attendance_rate'], 1) : null,
+                    'date_count'   => $summary['date_count'],
+                    'enrolled_count' => $enrolled,
                 ];
-            }, $rows);
+            }
 
-            return ApiResponse::success(['list' => $list]);
+            return ApiResponse::success(['list' => $list, 'enrolled_count' => $enrolled]);
         } catch (\Exception $e) {
             LogHelper::logWrite("[ReportService] getStatsByService error: " . $e->getMessage(), "report");
             return ApiResponse::fail('INTERNAL_ERROR', '예배별 출석 통계 조회 중 오류가 발생했습니다.', 500);
@@ -140,7 +137,7 @@ class ReportService
             if ($churchId === null) return ApiResponse::fail('TOKEN_INVALID', '인증이 필요합니다.', 401);
 
             $rows  = $this->reportRepository->getMemberRateDistribution($churchId, $input['from_date'], $input['to_date']);
-            $total = $this->reportRepository->countMembers($churchId);
+            $total = $this->reportRepository->countEnrolled($churchId);
 
             $bucketMap = [];
             foreach ($rows as $row) {
@@ -177,28 +174,38 @@ class ReportService
             $serviceId      = isset($input['service_id'])      ? (int) $input['service_id']      : null;
             $organizationId = isset($input['organization_id']) ? (int) $input['organization_id'] : null;
 
-            $rows = $this->reportRepository->getAttendanceStatsByOrg($churchId, $serviceId, $fromDate, $toDate, $organizationId);
+            $orgs  = $this->reportRepository->getOrganizations($churchId);
+            $names = array_column(array_map(fn ($o) => (array) $o, $orgs), 'name', 'id');
 
-            $list = array_map(function ($row) {
-                $checked = (int)$row->present_count + (int)$row->absent_count;
-                $rate    = $checked > 0 ? round((int)$row->present_count / $checked * 100, 1) : null;
-                $avgPresent = (int)$row->date_count > 0
-                    ? round((int)$row->present_count / (int)$row->date_count, 1)
-                    : null;
+            $list = [];
+            foreach ($orgs as $org) {
+                // 조직을 고르면 그 조직과 바로 아래 조직만 보여준다
+                if ($organizationId !== null && (int) $org->id !== $organizationId && (int) $org->parent_id !== $organizationId) {
+                    continue;
+                }
 
-                return [
-                    'org_id'        => $row->org_id,
-                    'org_name'      => $row->parent_name
-                        ? $row->parent_name . ' > ' . $row->org_name
-                        : $row->org_name,
-                    'present_count' => (int)$row->present_count,
-                    'absent_count'  => (int)$row->absent_count,
-                    'member_count'  => (int)$row->member_count,
-                    'date_count'    => (int)$row->date_count,
-                    'avg_rate'      => $rate,
-                    'avg_present'   => $avgPresent,
+                // 인원·출석은 하위 조직까지 합친다
+                $orgIds  = $this->withSubOrganizations($orgs, (int) $org->id);
+                $members = $this->reportRepository->countEnrolled($churchId, $orgIds);
+                $summary = $this->summarizeAttendance(
+                    $this->reportRepository->getAttendanceByPeriod($churchId, $serviceId, $fromDate, $toDate, $orgIds),
+                    $members
+                );
+                $parent = $org->parent_id !== null ? ($names[$org->parent_id] ?? null) : null;
+
+                $list[] = [
+                    'org_id'        => $org->id,
+                    'org_name'      => $parent !== null ? $parent . ' > ' . $org->name : $org->name,
+                    'present_count' => $summary['present_count'],
+                    'absent_count'  => $summary['absent_count'],
+                    'member_count'  => $members,
+                    'date_count'    => $summary['date_count'],
+                    'avg_rate'      => $summary['attendance_rate'] !== null ? round($summary['attendance_rate'], 1) : null,
+                    'avg_present'   => $summary['avg_present'],
                 ];
-            }, $rows);
+            }
+            // 상위 조직 바로 아래에 하위 조직이 오도록 이름 경로순
+            usort($list, fn ($a, $b) => strcmp($a['org_name'], $b['org_name']));
 
             return ApiResponse::success(['list' => $list]);
         } catch (\Exception $e) {
@@ -293,19 +300,12 @@ class ReportService
             // 교인 총원
             $memberTotal = $this->reportRepository->countMembers($churchId);
 
-            // 이번 주 출석률
-            $attByStatus = $this->reportRepository->getAttendanceCountByStatus($churchId, null, $weekStart, $today, null);
-            $present = 0;
-            $absent  = 0;
-            foreach ($attByStatus as $row) {
-                if ($row->status === 'present') {
-                    $present = (int) $row->count;
-                } elseif ($row->status === 'absent') {
-                    $absent = (int) $row->count;
-                }
-            }
-            $checked = $present + $absent;
-            $rate    = $checked > 0 ? round($present / $checked * 100, 2) : null;
+            // 이번 주 출석률 — 재적 대비, 이번 주에 한 번이라도 출석한 인원
+            $enrolled = $this->reportRepository->countEnrolled($churchId);
+            $week     = $this->reportRepository->getAttendanceByPeriod($churchId, null, $weekStart, $today, null, 'week')[0] ?? null;
+            $present  = $week->present_count ?? 0;
+            $absent   = $week->absent_count ?? 0;
+            $rate     = $week !== null && $enrolled > 0 ? round($present / $enrolled * 100, 2) : null;
 
             // 이번 달 헌금
             $offering = $this->reportRepository->getOfferingTotals($churchId, $monthStart, $monthEnd, null);
@@ -326,6 +326,7 @@ class ReportService
                     'attendance_rate' => $rate,
                     'present_count'   => $present,
                     'absent_count'    => $absent,
+                    'enrolled_count'  => $enrolled,
                 ],
                 'this_month' => [
                     'from'                          => $monthStart,
@@ -392,13 +393,16 @@ class ReportService
 
             $receiptSummary = $this->expenseRepository->getReceiptSummary($churchId, []);
 
+            // 올해 1월 1일부터 이번 달 말까지의 지출 누계 (종합 보고서: 연 예산 대비)
+            $yearExpense = $this->expenseRepository->getTotals($churchId, "{$currentYear}-01-01", $monthEnd);
+
             // 예산 대비 집행률 TOP5 (예산 관리 화면과 동일한 26→7 매핑 롤업 로직)
             $yearFrom = "{$currentYear}-01-01";
             $yearTo   = $currentYear >= (int) date('Y') ? $today : "{$currentYear}-12-31";
             $expenseTotalsByCategory = $this->expenseRepository->getCategoryTotals($churchId, $yearFrom, $yearTo);
             $usedByGroup = array_fill_keys(ExpenseCategoryGroup::ORDER, 0);
             foreach ($expenseTotalsByCategory as $row) {
-                $group = ExpenseCategoryGroup::groupOf($row['category']);
+                $group = ExpenseCategoryGroup::groupOfRow($row);
                 if ($group !== null) {
                     $usedByGroup[$group] += $row['total_amount'];
                 }
@@ -433,6 +437,14 @@ class ReportService
                     'expense_total'        => $thisMonthExpense['total_amount'],
                     'monthly_budget'       => $monthlyBudget,
                     'budget_usage_rate'    => $budgetUsageRate,
+                ],
+                'year' => [
+                    'year'          => $currentYear,
+                    'annual_budget' => $totalAnnualBudget,
+                    'expense_total' => $yearExpense['total_amount'],
+                    'usage_rate'    => $totalAnnualBudget > 0
+                        ? round($yearExpense['total_amount'] / $totalAnnualBudget * 100, 1)
+                        : null,
                 ],
                 'balance' => [
                     'amount'         => $balance,
@@ -669,12 +681,83 @@ class ReportService
         }
     }
 
+    /**
+     * 날짜별 출석 인원에서 평균·출석률을 낸다. 출석률 = 평균 출석 인원 / 재적.
+     *
+     * @param array<int, object{present_count:int, absent_count:int}> $trend
+     */
+    private function summarizeAttendance(array $trend, int $enrolled): array
+    {
+        $dates   = count($trend);
+        $present = array_sum(array_column(array_map(fn ($r) => (array) $r, $trend), 'present_count'));
+        $absent  = array_sum(array_column(array_map(fn ($r) => (array) $r, $trend), 'absent_count'));
+        $average = $dates > 0 ? $present / $dates : null;
+
+        return [
+            'enrolled_count'  => $enrolled,
+            'date_count'      => $dates,
+            'present_count'   => (int) $present,
+            'absent_count'    => (int) $absent,
+            'avg_present'     => $average !== null ? round($average, 1) : null,
+            'attendance_rate' => $average !== null && $enrolled > 0 ? round($average / $enrolled * 100, 2) : null,
+        ];
+    }
+
+    /**
+     * 주일 대표 예배의 평균 출석 — 기록이 있는 주일로 나눈다.
+     * 대표 예배 고르는 순서는 출석 입력 화면과 같다: 정기예배 중 「대예배」 → 첫 정기예배 → 첫 주일 예배.
+     */
+    private function sundaySummary(int $churchId, string $fromDate, string $toDate, ?array $organizationIds): ?array
+    {
+        $sunday = array_values(array_filter(
+            $this->reportRepository->getActiveServices($churchId),
+            fn ($s) => $s->day_of_week !== null && (int) $s->day_of_week === 0
+        ));
+        if (empty($sunday)) {
+            return null;
+        }
+
+        $regular = array_values(array_filter($sunday, fn ($s) => $s->category !== 'other'));
+        $main    = array_values(array_filter($regular, fn ($s) => str_contains((string) $s->name, '대예배')));
+        $service = $main[0] ?? $regular[0] ?? $sunday[0];
+
+        $enrolled = $this->reportRepository->countEnrolled($churchId, $organizationIds);
+        $summary  = $this->summarizeAttendance(
+            $this->reportRepository->getAttendanceByPeriod($churchId, (int) $service->id, $fromDate, $toDate, $organizationIds, 'date', true),
+            $enrolled
+        );
+
+        return [
+            'service_id'     => $service->id,
+            'service_name'   => $service->name,
+            'sunday_count'   => $summary['date_count'],
+            'present_total'  => $summary['present_count'],
+            'avg_present'    => $summary['avg_present'],
+            'enrolled_count' => $enrolled,
+            'rate'           => $summary['attendance_rate'],
+        ];
+    }
+
+    /** 조직과 그 아래 모든 조직의 번호 */
+    private function withSubOrganizations(array $organizations, int $organizationId): array
+    {
+        $ids = [$organizationId];
+        for ($i = 0; $i < count($ids); $i++) {
+            foreach ($organizations as $o) {
+                if ((int) $o->parent_id === $ids[$i] && !in_array((int) $o->id, $ids, true)) {
+                    $ids[] = (int) $o->id;
+                }
+            }
+        }
+        return $ids;
+    }
+
     /** 26개 지출 세부 항목 합계를 7개 예산 대분류로 롤업 */
     private function rollupExpenseToGroups(array $categoryTotals): array
     {
         $result = array_fill_keys(ExpenseCategoryGroup::ORDER, 0);
         foreach ($categoryTotals as $row) {
-            $group = ExpenseCategoryGroup::groupOf($row['category']);
+            $group = ExpenseCategoryGroup::groupOfRow($row);
             if ($group !== null) {
                 $result[$group] += $row['total_amount'];
             }

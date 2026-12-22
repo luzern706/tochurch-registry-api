@@ -4,13 +4,16 @@ namespace App\Services;
 
 use App\Constants\AuditActionType;
 use App\Constants\AuditMenuCode;
+use App\Constants\DefaultCodes;
 use App\Constants\FamilyRelation;
+use App\Constants\MemberStatus;
 use App\Helpers\ApiResponse;
 use App\Helpers\AppLinkStatusHelper;
 use App\Helpers\AuditLogHelper;
 use App\Helpers\JwtHelper;
 use App\Helpers\LogHelper;
 use App\Helpers\S3FileHelper;
+use App\Repositories\CodeRepository;
 use App\Repositories\FamilyRepository;
 use App\Repositories\MemberRepository;
 use App\Repositories\OrganizationRepository;
@@ -24,6 +27,7 @@ class MemberService
     protected MemberRepository $memberRepository;
     protected OrganizationRepository $organizationRepository;
     protected FamilyRepository $familyRepository;
+    protected CodeRepository $codeRepository;
 
     /** 앱 초대 링크 유효기간(일) */
     private const INVITE_TTL_DAYS = 30;
@@ -63,11 +67,13 @@ class MemberService
     public function __construct(
         MemberRepository $memberRepository,
         OrganizationRepository $organizationRepository,
-        FamilyRepository $familyRepository
+        FamilyRepository $familyRepository,
+        CodeRepository $codeRepository
     ) {
         $this->memberRepository       = $memberRepository;
         $this->organizationRepository = $organizationRepository;
         $this->familyRepository       = $familyRepository;
+        $this->codeRepository         = $codeRepository;
     }
 
     public function getMemberList(int $authMemberId, array $filters): JsonResponse
@@ -173,6 +179,10 @@ class MemberService
                 return ApiResponse::fail('TOKEN_INVALID', '인증이 필요합니다.', 401);
             }
 
+            if (!empty($input['status']) && !$this->isAllowedStatus($churchId, $input['status'], true)) {
+                return ApiResponse::fail('VALIDATION_FAILED', '선택할 수 없는 교인 상태입니다.', 400);
+            }
+
             if (!empty($input['email']) && $this->memberRepository->existsByEmailInChurch($churchId, $input['email'])) {
                 return ApiResponse::fail('DUPLICATE_DATA', '이미 다른 교인이 사용 중인 이메일입니다.', 400);
             }
@@ -211,6 +221,10 @@ class MemberService
 
             $profileData = $this->pickFillable($input, self::PROFILE_FILLABLE);
             $profileData['registered_at'] = $profileData['registered_at'] ?? date('Y-m-d');
+            // 컬럼 기본값('새가족') 대신 이 교회의 새가족 항목 — 이름을 바꾼 교회도 같은 항목이 된다
+            if (empty($profileData['member_type'])) {
+                $profileData['member_type'] = $this->codeRepository->getNewcomerMemberType($churchId);
+            }
             if ($isSelfHead) {
                 $profileData['is_household_head']  = 1;
                 $profileData['household_relation'] = FamilyRelation::HOUSEHOLD_SELF;
@@ -285,6 +299,27 @@ class MemberService
         }
     }
 
+    /**
+     * 표준 상태(등록 때는 등록 가능한 것만) 또는 이 교회가 추가한 상태. 숨긴 상태로는 바꿀 수 없다.
+     */
+    private function isAllowedStatus(int $churchId, string $status, bool $registering): bool
+    {
+        foreach ($this->codeRepository->getCodesByGroup($churchId, DefaultCodes::MEMBER_STATUS) as $code) {
+            if ($code->code_value !== $status) {
+                continue;
+            }
+            if ((int) $code->is_active !== 1) {
+                return false;
+            }
+            if (!in_array($status, MemberStatus::all(), true)) {
+                return true; // 교회가 추가한 상태
+            }
+            break;
+        }
+
+        return in_array($status, $registering ? MemberStatus::registerable() : MemberStatus::all(), true);
+    }
+
     private function editRevision(object $member, ?object $profile): string
     {
         $values = array_merge((array) $profile, (array) $member);
@@ -324,6 +359,11 @@ class MemberService
                 if (!hash_equals($current, (string) $input['base_revision'])) {
                     return ApiResponse::fail('EDIT_CONFLICT', $this->conflictMessage($churchId, $memberId), 409);
                 }
+            }
+
+            if (!empty($input['status']) && $input['status'] !== $member->status
+                && !$this->isAllowedStatus($churchId, $input['status'], false)) {
+                return ApiResponse::fail('VALIDATION_FAILED', '선택할 수 없는 교인 상태입니다.', 400);
             }
 
             if (!empty($input['email']) && $input['email'] !== $member->email) {

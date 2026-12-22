@@ -8,7 +8,7 @@ use stdClass;
 class ExpenseRepository
 {
     private const FIELDS = [
-        'id', 'church_id', 'expense_date', 'category', 'amount', 'purpose',
+        'id', 'church_id', 'expense_date', 'category', 'category_id', 'amount', 'purpose',
         'vendor', 'method', 'ledger', 'receipt_files', 'note', 'recorded_by',
         'created_at', 'updated_at',
     ];
@@ -76,15 +76,17 @@ class ExpenseRepository
     /** 항목별(카테고리) 합계 — 지출 항목별 조회 탭의 KPI/차트용 */
     public function getCategoryTotals(int $churchId, string $fromDate, string $toDate): array
     {
-        return DB::table('reg_expense_records')
-            ->where('church_id', $churchId)
-            ->whereBetween('expense_date', [$fromDate, $toDate])
-            ->selectRaw('category, SUM(amount) as total_amount, COUNT(*) as count')
-            ->groupBy('category')
+        return DB::table('reg_expense_records as r')
+            ->leftJoin('reg_finance_categories as c', 'c.id', '=', 'r.category_id')
+            ->where('r.church_id', $churchId)
+            ->whereBetween('r.expense_date', [$fromDate, $toDate])
+            ->selectRaw('r.category, MAX(c.budget_group) as budget_group, SUM(r.amount) as total_amount, COUNT(*) as count')
+            ->groupBy('r.category')
             ->orderByDesc('total_amount')
             ->get()
             ->map(fn ($r) => [
                 'category'     => $r->category,
+                'budget_group' => $r->budget_group,
                 'total_amount' => (int) $r->total_amount,
                 'count'        => (int) $r->count,
             ])

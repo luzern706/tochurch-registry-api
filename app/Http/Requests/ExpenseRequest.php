@@ -51,6 +51,7 @@ class ExpenseRequest extends FormRequest
     {
         return [
             'required'       => ':attribute 값을 입력해주세요.',
+            'required_without' => ':attribute 값을 선택해주세요.',
             'integer'        => ':attribute 은(는) 정수여야 합니다.',
             'date'           => ':attribute 은(는) 날짜 형식이어야 합니다.',
             'in'             => ':attribute 값이 허용된 값이 아닙니다.',
@@ -93,7 +94,8 @@ class ExpenseRequest extends FormRequest
     {
         return [
             'expense_date'          => ['required', 'date'],
-            'category'              => ['required', 'string', 'max:50'],
+            'category'              => ['required_without:category_id', 'nullable', 'string', 'max:50'],
+            'category_id'           => ['nullable', 'integer', 'min:1'],
             'amount'                => ['required', 'integer', 'min:0'],
             'purpose'               => ['required', 'string', 'max:200'],
             'vendor'                => ['nullable', 'string', 'max:100'],
@@ -112,6 +114,7 @@ class ExpenseRequest extends FormRequest
             'expense_id'            => ['required', 'integer', 'min:1'],
             'expense_date'          => ['sometimes', 'date'],
             'category'              => ['sometimes', 'string', 'max:50'],
+            'category_id'           => ['sometimes', 'integer', 'min:1'],
             'amount'                => ['sometimes', 'integer', 'min:0'],
             'purpose'               => ['sometimes', 'string', 'max:200'],
             'vendor'                => ['sometimes', 'nullable', 'string', 'max:100'],

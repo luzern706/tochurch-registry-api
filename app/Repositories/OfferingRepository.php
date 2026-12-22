@@ -8,7 +8,7 @@ use stdClass;
 class OfferingRepository
 {
     private const FIELDS = [
-        'o.id', 'o.church_id', 'o.member_id', 'o.offer_date', 'o.category',
+        'o.id', 'o.church_id', 'o.member_id', 'o.offer_date', 'o.category', 'o.category_id',
         'o.amount', 'o.method', 'o.ledger', 'o.recorded_by',
         'o.created_at', 'o.updated_at',
         'm.member_no as member_no', 'm.name as member_name',
