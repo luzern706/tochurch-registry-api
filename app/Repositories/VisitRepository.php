@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\Constants\MemberStatus;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
@@ -229,6 +230,8 @@ class VisitRepository
             ->leftJoinSub($lastAttSub, 'la', fn($j) => $j->on('la.member_id', '=', 'm.id'))
             ->where('m.church_id', $churchId)
             ->where('m.is_deleted', 0)
+            // 이전·제적·소천은 결석 대상이 아니다 (재적과 같은 기준)
+            ->whereNotIn('m.status', MemberStatus::offRoll())
             ->where(function ($q) use ($cutoffDate) {
                 $q->whereNull('la.last_attend_date')
                   ->orWhere('la.last_attend_date', '<', $cutoffDate);
