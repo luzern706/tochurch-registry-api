@@ -17,8 +17,10 @@ use Throwable;
  */
 class PageSettingService
 {
-    public function __construct(protected ChurchPageSettingRepository $repository)
-    {
+    public function __construct(
+        protected ChurchPageSettingRepository $repository,
+        protected ChurchSlugService $slugService,
+    ) {
     }
 
     public function get(): JsonResponse
@@ -56,6 +58,11 @@ class PageSettingService
             $before = $this->repository->getSetting($churchId);
             $this->repository->upsertSetting($churchId, $changes);
             $after = $this->repository->getSetting($churchId);
+
+            // 외부 검색 노출을 켠 인증 교회에 주소가 없으면 이때 발급한다
+            if ($after['search_external']) {
+                $this->slugService->issueIfEligible($churchId, $authMemberId);
+            }
 
             AuditLogHelper::logUpdate(
                 memberId: $authMemberId, churchId: $churchId, menuCode: AuditMenuCode::WEBSITE,

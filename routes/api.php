@@ -219,6 +219,10 @@ Route::prefix('v4/intro')->middleware(['jwt.auth', 'permission:WEBSITE'])->group
 Route::prefix('v4/pageSetting')->middleware(['jwt.auth', 'permission:WEBSITE'])->group(function () {
     Route::post('/get',    [PageSettingController::class, 'get']);
     Route::post('/update', [PageSettingController::class, 'update']);
+    // 교회 주소(tochurch.org/{주소})
+    Route::post('/slug/get',    [PageSettingController::class, 'getSlug']);
+    Route::post('/slug/check',  [PageSettingController::class, 'checkSlug']);
+    Route::post('/slug/update', [PageSettingController::class, 'updateSlug']);
 });
 
 // 관리 > 교회 페이지 "소식·공지" (공개 홈페이지 콘텐츠 — 공유 게시판 gh_new_board_content 재사용, WEBSITE 권한)

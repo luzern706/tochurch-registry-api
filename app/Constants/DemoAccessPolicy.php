@@ -26,7 +26,7 @@ class DemoAccessPolicy
         'family'        => ['getList'],
         'worship'       => ['getList', 'getDetail'],
         'intro'         => ['getIntro'],
-        'pageSetting'   => ['get'],
+        'pageSetting'   => ['get', 'slug/get'],
         'news'          => ['getList', 'bulletin/getList', 'qna/getList', 'testimony/getList'],
         'media'         => ['sermon/getList', 'churchVideo/getList', 'gallery/getList', 'ministry/getList'],
         'attendance'    => ['getListByService', 'getListByMember'],
