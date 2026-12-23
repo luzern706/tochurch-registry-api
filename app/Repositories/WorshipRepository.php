@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
@@ -18,6 +19,16 @@ class WorshipRepository
         'day_of_week', 'start_time', 'target_org_id', 'sort_order', 'is_active',
         'registered as created_at', 'updated as updated_at',
     ];
+
+    /** 예배별 출석 기록 수 — 「대예배」가 없는 교회의 주일 대표 예배를 고를 때 쓴다. */
+    public static function recordCountColumn(): Expression
+    {
+        return DB::raw(
+            '(SELECT COUNT(*) FROM reg_attendance_records a'
+            . ' WHERE a.church_id = gh_church_timetable.church_no'
+            . ' AND a.service_id = gh_church_timetable.timetable_no) AS record_count'
+        );
+    }
 
     public function getWorshipList(int $churchId, array $filters): array
     {
@@ -38,7 +49,7 @@ class WorshipRepository
 
         return $query->orderBy('sort_order', 'asc')
             ->orderBy('timetable_no', 'asc')
-            ->get(self::SELECT_COLUMNS)
+            ->get([...self::SELECT_COLUMNS, self::recordCountColumn()])
             ->toArray();
     }
 

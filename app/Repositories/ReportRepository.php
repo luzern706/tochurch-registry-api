@@ -235,7 +235,7 @@ class ReportRepository
             ->where('is_active', 1)
             ->orderBy('sort_order')
             ->orderBy('timetable_no')
-            ->get(['timetable_no as id', 'name', 'category', 'day_of_week'])
+            ->get(['timetable_no as id', 'name', 'category', 'day_of_week', WorshipRepository::recordCountColumn()])
             ->all();
     }
 

@@ -705,7 +705,8 @@ class ReportService
 
     /**
      * 주일 대표 예배의 평균 출석 — 기록이 있는 주일로 나눈다.
-     * 대표 예배 고르는 순서는 출석 입력 화면과 같다: 정기예배 중 「대예배」 → 첫 정기예배 → 첫 주일 예배.
+     * 대표 예배 고르는 순서는 출석 입력 화면과 같다:
+     * 정기예배 중 「대예배」 → 출석 기록이 가장 많은 정기예배(같으면 정렬 순서가 앞선 것) → 첫 주일 예배.
      */
     private function sundaySummary(int $churchId, string $fromDate, string $toDate, ?array $organizationIds): ?array
     {
@@ -719,7 +720,13 @@ class ReportService
 
         $regular = array_values(array_filter($sunday, fn ($s) => $s->category !== 'other'));
         $main    = array_values(array_filter($regular, fn ($s) => str_contains((string) $s->name, '대예배')));
-        $service = $main[0] ?? $regular[0] ?? $sunday[0];
+        $busiest = null;
+        foreach ($regular as $candidate) {
+            if ($busiest === null || (int) $candidate->record_count > (int) $busiest->record_count) {
+                $busiest = $candidate;
+            }
+        }
+        $service = $main[0] ?? $busiest ?? $sunday[0];
 
         $enrolled = $this->reportRepository->countEnrolled($churchId, $organizationIds);
         $summary  = $this->summarizeAttendance(
