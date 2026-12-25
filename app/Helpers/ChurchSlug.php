@@ -40,7 +40,7 @@ class ChurchSlug
         'testimony', 'together', 'jobseek', 'meet-place', 'place-find', 'praise-share', 'pray-together',
         'resource-share', 'space-share', 'think-space', 'lecture-archive', 'instrument-qna', 'free-board',
         'password-reset', 'pastor-register', 'family-faith', 'faith-story', 'faith-faq', 'faith-qna', 'av-qna',
-        'church-news', 'church-rent', 'church-sale', 'church-yard', 'church-register',
+        'church-news', 'church-rent', 'church-sale', 'church-yard', 'church-register', 'bible',
         // 업로드·정적·결제·광고·운영 사칭(두레이 11/25 요청)
         'upload', 'uploads', 'files', 'index', 'html', 'pay', 'payment', 'donate', 'ads', 'operator', 'kyohoero',
         // 한글 예약어(서비스·화면 이름)
@@ -98,7 +98,7 @@ class ChurchSlug
     /** 이 접두어 + 하이픈으로 시작하면 막는 예약 접두어(웹 라우트 계열) */
     private const RESERVED_PREFIXES = [
         'mypage', 'church', 'recruit', 'market', 'faith', 'board', 'camp', 'jobseek', 'meet', 'place', 'praise',
-        'pray', 'resource', 'space', 'talent', 'together', 'register', 'password', 'admin', 'api',
+        'pray', 'resource', 'space', 'talent', 'together', 'register', 'password', 'admin', 'api', 'bible',
     ];
 
     /**
