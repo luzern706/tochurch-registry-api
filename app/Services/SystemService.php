@@ -40,7 +40,7 @@ class SystemService
             $activities = array_map(function ($log) {
                 return [
                     'date'         => $log->created_at,
-                    'user'         => $log->admin_name ?? '(탈퇴한 사용자)',
+                    'user'         => $this->auditUserName($log),
                     'menu_code'    => $log->menu_code,
                     'menu_label'   => AuditMenuCode::label($log->menu_code),
                     'action_type'  => $log->action_type,
@@ -65,6 +65,14 @@ class SystemService
             LogHelper::logWrite("[SystemService] getOverview error: " . $e->getMessage(), "system");
             return ApiResponse::fail('INTERNAL_ERROR', '현황 조회 중 오류가 발생했습니다.', 500);
         }
+    }
+
+    /** 로그의 「사용자」 — 이름이 비어 있으면 아이디 */
+    private function auditUserName(object $log): string
+    {
+        $name = trim((string) $log->admin_name);
+
+        return $name !== '' ? $name : ($log->admin_login_id ?? '(탈퇴한 사용자)');
     }
 
     /** 재정 수정·삭제의 이전 값을 한 줄로. 그 밖의 로그는 '' */
@@ -109,7 +117,7 @@ class SystemService
                 return [
                     'audit_no'     => $log->audit_no,
                     'date'         => $log->created_at,
-                    'user'         => $log->admin_name ?? '(탈퇴한 사용자)',
+                    'user'         => $this->auditUserName($log),
                     'menu_code'    => $log->menu_code,
                     'menu_label'   => AuditMenuCode::label($log->menu_code),
                     'action_type'  => $log->action_type,

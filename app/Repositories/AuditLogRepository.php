@@ -32,7 +32,7 @@ class AuditLogRepository
             ->where('l.church_id', $churchId)
             ->select(
                 'l.audit_no', 'l.menu_code', 'l.action_type', 'l.target_label',
-                'l.summary', 'l.created_at', 'a.name as admin_name'
+                'l.summary', 'l.created_at', 'a.name as admin_name', 'a.id as admin_login_id'
             )
             ->orderBy('l.created_at', 'desc')
             ->limit($limit)
@@ -58,7 +58,8 @@ class AuditLogRepository
         if (!empty($filters['keyword'])) {
             $keyword = $filters['keyword'];
             $column  = match ($filters['search_type'] ?? null) {
-                'user'    => 'a.name',
+                // 화면에 아이디가 표시되는 계정(이름 없음)도 검색되게
+                'user'    => DB::raw("COALESCE(NULLIF(TRIM(a.name), ''), a.id)"),
                 'target'  => 'l.target_label',
                 'summary' => 'l.summary',
                 default   => null,
@@ -70,7 +71,8 @@ class AuditLogRepository
                 $query->where(function ($q) use ($keyword) {
                     $q->where('l.summary', 'like', "%{$keyword}%")
                       ->orWhere('l.target_label', 'like', "%{$keyword}%")
-                      ->orWhere('a.name', 'like', "%{$keyword}%");
+                      ->orWhere('a.name', 'like', "%{$keyword}%")
+                      ->orWhere('a.id', 'like', "%{$keyword}%");
                 });
             }
         }
@@ -85,7 +87,7 @@ class AuditLogRepository
         $list  = (clone $query)
             ->select(
                 'l.audit_no', 'l.menu_code', 'l.action_type', 'l.target_label',
-                'l.summary', 'l.change_detail', 'l.created_at', 'a.name as admin_name'
+                'l.summary', 'l.change_detail', 'l.created_at', 'a.name as admin_name', 'a.id as admin_login_id'
             )
             ->orderBy('l.created_at', 'desc')
             ->forPage($page, $size)
