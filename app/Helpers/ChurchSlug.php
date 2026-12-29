@@ -50,46 +50,50 @@ class ChurchSlug
 
     /** 앱 화면 최상위 경로 전체(-detail·-write·-done 포함) — _release_tools/gen_slug_reserved.py 로 App.jsx 에서 생성 */
     private const ROUTE_SEGMENTS = [
-        'alarm', 'auth', 'av-qna', 'av-qna-detail', 'av-qna-write', 'board', 'board-detail', 'board-write',
-        'camp', 'camp-detail', 'camp-done', 'camp-write', 'chat', 'church-news', 'church-news-detail', 'church-
-        news-write', 'church-register', 'church-register-admin', 'church-register-new', 'church-register-
-        resubmit', 'church-rent', 'church-rent-detail', 'church-rent-done', 'church-rent-write', 'church-sale',
-        'church-sale-detail', 'church-sale-done', 'church-sale-write', 'church-yard', 'church-yard-detail',
-        'church-yard-write', 'cult-alert', 'cult-alert-detail', 'cult-alert-write', 'debate', 'debate-detail',
-        'debate-write', 'devotion', 'devotion-detail', 'devotion-write', 'education', 'education-detail',
-        'education-done', 'education-write', 'faith-faq', 'faith-faq-detail', 'faith-faq-write', 'faith-qna',
-        'faith-qna-detail', 'faith-qna-write', 'faith-story', 'faith-story-detail', 'faith-story-write',
-        'family-faith', 'family-faith-detail', 'family-faith-write', 'find', 'free-board', 'free-board-detail',
-        'free-board-write', 'home', 'instrument-qna', 'instrument-qna-detail', 'instrument-qna-write',
-        'jobseek', 'jobseek-detail', 'jobseek-done', 'jobseek-offer-done', 'jobseek-write', 'join', 'latest',
-        'lecture-archive', 'lecture-archive-detail', 'lecture-archive-write', 'login', 'main', 'market',
-        'market-apply', 'market-apply-done', 'market-detail', 'market-done', 'market-guide', 'market-needs',
-        'market-stories', 'market-write', 'meet-place', 'meet-place-detail', 'meet-place-done', 'meet-place-
-        write', 'mypage', 'mypage-activity', 'mypage-chat', 'mypage-chat-room', 'mypage-church-cert', 'mypage-
-        church-select', 'mypage-consent', 'mypage-consent-done', 'mypage-email', 'mypage-inquiry', 'mypage-
-        inquiry-detail', 'mypage-inquiry-list', 'mypage-inquiry-write', 'mypage-nickname', 'mypage-noti',
-        'mypage-noti-dnd', 'mypage-noti-preview', 'mypage-notice', 'mypage-notice-detail', 'mypage-password',
-        'mypage-password-done', 'mypage-phone', 'mypage-privacy', 'mypage-privacy-detail', 'mypage-privacy-
-        status', 'mypage-profile-edit', 'mypage-profile-edit-done', 'mypage-scrap', 'mypage-terms', 'mypage-
-        terms-agree', 'mypage-terms-detail', 'mypage-visibility', 'mypage-withdraw', 'notice', 'notice-detail',
-        'p02', 'p03', 'p04', 'p05', 'p06', 'p07', 'p08', 'p09', 'p10', 'p11', 'p12', 'p13', 'p14', 'p15', 'p16',
-        'p17', 'p18', 'password-reset', 'password-reset-confirm', 'pastor-register', 'photos', 'place-find',
-        'place-find-detail', 'place-find-done', 'place-find-write', 'popular', 'praise-share', 'praise-share-
-        detail', 'praise-share-write', 'pray-together', 'pray-together-detail', 'pray-together-write',
-        'profile', 'promo', 'promo-detail', 'promo-write', 'qna', 'qna-detail', 'qna-write', 'recruit-church',
-        'recruit-church-apply', 'recruit-church-apply-done', 'recruit-church-detail', 'recruit-church-done',
-        'recruit-church-write', 'recruit-company', 'recruit-company-apply', 'recruit-company-apply-done',
-        'recruit-company-detail', 'recruit-company-done', 'recruit-company-write', 'recruit-pastor', 'recruit-
-        pastor-apply', 'recruit-pastor-apply-done', 'recruit-pastor-detail', 'recruit-pastor-done', 'recruit-
-        pastor-write', 'register', 'register-church', 'register-church-confirm', 'register-info', 'register-
-        type', 'report', 'resource-share', 'resource-share-detail', 'resource-share-write', 'sermon', 'sermon-
-        detail', 'sermon-write', 'space-share', 'space-share-applicants', 'space-share-apply', 'space-share-
-        apply-done', 'space-share-detail', 'space-share-done', 'space-share-review', 'space-share-write',
-        'suggest', 'suggest-detail', 'suggest-write', 'talent', 'talent-applicants', 'talent-apply', 'talent-
-        apply-done', 'talent-detail', 'talent-done', 'talent-review', 'talent-write', 'testimony', 'testimony-
-        detail', 'testimony-write', 'think-space', 'think-space-detail', 'think-space-write', 'together',
-        'together-applicants', 'together-apply', 'together-apply-done', 'together-detail', 'together-done',
-        'together-review', 'together-write',
+        'alarm', 'auth', 'av-qna', 'av-qna-detail', 'av-qna-write', 'bible', 'bible-archive', 'bible-chart',
+        'bible-done', 'bible-free', 'bible-goal', 'bible-join', 'bible-noti', 'bible-plans', 'bible-progress',
+        'bible-read', 'bible-room', 'bible-room-manage', 'bible-room-new', 'bible-room-schedule', 'bible-rooms',
+        'bible-start', 'bible-today', 'board', 'board-detail', 'board-write', 'camp', 'camp-detail', 'camp-
+        done', 'camp-write', 'chat', 'church-introduce', 'church-invite', 'church-news', 'church-news-detail',
+        'church-news-write', 'church-noti', 'church-register', 'church-register-admin', 'church-register-new',
+        'church-register-resubmit', 'church-rent', 'church-rent-detail', 'church-rent-done', 'church-rent-
+        write', 'church-sale', 'church-sale-detail', 'church-sale-done', 'church-sale-write', 'church-yard',
+        'church-yard-detail', 'church-yard-write', 'counsel', 'cult-alert', 'cult-alert-detail', 'cult-alert-
+        write', 'debate', 'debate-detail', 'debate-write', 'devotion', 'devotion-detail', 'devotion-write',
+        'education', 'education-detail', 'education-done', 'education-write', 'faith-faq', 'faith-faq-detail',
+        'faith-faq-write', 'faith-qna', 'faith-qna-detail', 'faith-qna-write', 'faith-story', 'faith-story-
+        detail', 'faith-story-write', 'family-faith', 'family-faith-detail', 'family-faith-write', 'find',
+        'free-board', 'free-board-detail', 'free-board-write', 'home', 'instrument-qna', 'instrument-qna-
+        detail', 'instrument-qna-write', 'jobseek', 'jobseek-detail', 'jobseek-done', 'jobseek-offer-done',
+        'jobseek-write', 'join', 'latest', 'lecture-archive', 'lecture-archive-detail', 'lecture-archive-write',
+        'login', 'main', 'market', 'market-applicants', 'market-apply', 'market-apply-done', 'market-detail',
+        'market-done', 'market-guide', 'market-needs', 'market-stories', 'market-write', 'meet-place', 'meet-
+        place-detail', 'meet-place-done', 'meet-place-write', 'mypage', 'mypage-activity', 'mypage-blocks',
+        'mypage-chat', 'mypage-chat-room', 'mypage-church-cert', 'mypage-church-select', 'mypage-consent',
+        'mypage-consent-done', 'mypage-email', 'mypage-inquiry', 'mypage-inquiry-detail', 'mypage-inquiry-list',
+        'mypage-inquiry-write', 'mypage-nickname', 'mypage-noti', 'mypage-noti-dnd', 'mypage-noti-preview',
+        'mypage-notice', 'mypage-notice-detail', 'mypage-password', 'mypage-password-done', 'mypage-phone',
+        'mypage-privacy', 'mypage-privacy-detail', 'mypage-privacy-status', 'mypage-profile-edit', 'mypage-
+        profile-edit-done', 'mypage-scrap', 'mypage-terms', 'mypage-terms-agree', 'mypage-terms-detail',
+        'mypage-visibility', 'mypage-withdraw', 'notice', 'notice-detail', 'p02', 'p03', 'p04', 'p05', 'p06',
+        'p07', 'p08', 'p09', 'p10', 'p11', 'p12', 'p13', 'p14', 'p15', 'p16', 'p17', 'p18', 'password-reset',
+        'password-reset-confirm', 'pastor-register', 'photos', 'place-find', 'place-find-detail', 'place-find-
+        done', 'place-find-write', 'popular', 'praise-share', 'praise-share-detail', 'praise-share-write',
+        'pray-together', 'pray-together-detail', 'pray-together-write', 'profile', 'promo', 'promo-detail',
+        'promo-write', 'qna', 'qna-detail', 'qna-write', 'recruit-church', 'recruit-church-apply', 'recruit-
+        church-apply-done', 'recruit-church-detail', 'recruit-church-done', 'recruit-church-write', 'recruit-
+        company', 'recruit-company-apply', 'recruit-company-apply-done', 'recruit-company-detail', 'recruit-
+        company-done', 'recruit-company-write', 'recruit-pastor', 'recruit-pastor-apply', 'recruit-pastor-apply-
+        done', 'recruit-pastor-detail', 'recruit-pastor-done', 'recruit-pastor-write', 'register', 'register-
+        church', 'register-church-confirm', 'register-info', 'register-type', 'report', 'resource-share',
+        'resource-share-detail', 'resource-share-write', 'sermon', 'sermon-detail', 'sermon-write', 'space-
+        share', 'space-share-applicants', 'space-share-apply', 'space-share-apply-done', 'space-share-detail',
+        'space-share-done', 'space-share-review', 'space-share-write', 'suggest', 'suggest-detail', 'suggest-
+        write', 'talent', 'talent-applicants', 'talent-apply', 'talent-apply-done', 'talent-detail', 'talent-
+        done', 'talent-review', 'talent-write', 'testimony', 'testimony-detail', 'testimony-write', 'think-
+        space', 'think-space-detail', 'think-space-write', 'together', 'together-applicants', 'together-apply',
+        'together-apply-done', 'together-detail', 'together-done', 'together-review', 'together-write',
+        'welcome',
     ];
 
     /** 이 접미어로 끝나면 막는 앱 화면 접미어(앞으로 생길 -detail·-write·-done 화면 대비) */
