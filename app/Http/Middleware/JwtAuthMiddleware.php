@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Constants\DemoAccessPolicy;
 use App\Helpers\ApiResponse;
 use App\Helpers\JwtHelper;
+use App\Repositories\AuthRepository;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -31,6 +32,12 @@ class JwtAuthMiddleware
 
         $payload = JwtHelper::getPayloadFromRequest($request);
         if ($payload === null) {
+            return ApiResponse::fail('TOKEN_INVALID', '인증이 필요합니다.', 401);
+        }
+
+        // 토큰이 남아 있어도 계정이 비활성화(권한 회수·출석교회 변경)됐으면 바로 차단한다
+        $admin = app(AuthRepository::class)->findAdminByAdminNo((int) ($payload->sub ?? 0));
+        if ($admin === null || $admin->status !== 'ALIVE') {
             return ApiResponse::fail('TOKEN_INVALID', '인증이 필요합니다.', 401);
         }
 
