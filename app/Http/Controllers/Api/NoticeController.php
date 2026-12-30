@@ -44,7 +44,7 @@ class NoticeController extends Controller
     }
 
     /**
-     * 로그인 페이지(비인증) 공지 미리보기 — jwt.auth 없음. 제목/유형/등록일만 반환.
+     * 로그인 페이지(비인증) 공지 미리보기 — jwt.auth 없음. 제목/유형/요약/등록일만 반환.
      */
     public function getPublicList(): JsonResponse
     {
